@@ -7,12 +7,13 @@ import EditorOutput from "./EditorOutput";
 import PostVoteClient from "./PostVoteClient";
 import Link from "next/link";
 import PostOptions from "./PostOptions";
+import CommentDrawer from "./CommentDrawer";
 import { useSession } from "next-auth/react";
 import { useGetVotesByPostId } from "@/hooks/useVotes";
 
 interface PostComponentProps {
   hiveName: string;
-  post: ApiPost;
+  post: ApiPost & { commentCount?: number };
   commentAmt: number;
 }
 
@@ -23,6 +24,7 @@ interface VoteData {
 }
 
 const PostComponent = ({ post, hiveName, commentAmt }: PostComponentProps) => {
+  const actualCommentCount = post.commentCount ?? commentAmt;
   const { data: session } = useSession();
   const postId = post._id.toString();
   const [voteState, setVoteState] = useState<VoteData>({
@@ -66,13 +68,13 @@ const PostComponent = ({ post, hiveName, commentAmt }: PostComponentProps) => {
   const authorId = post.author?._id?.toString() || "";
 
   return (
-    <div className="bg-white px-4 py-5 flex flex-col space-y-5 rounded-lg shadow-md mt-5 hover:shadow-lg transition-shadow duration-200">
-      <div className="flex items-center justify-between gap-0.5 text-xs md:text-sm text-gray-500">
+    <div className="flex py-4 flex-col border-b border-gray-200">
+      <div className="flex items-center justify-between gap-0.5 text-sm md:text-base text-gray-500 px-3">
         <div className="flex items-center max-w-[80%] min-w-0">
           {displayHiveName && displayHiveName !== "unknown" ? (
             <Link
               href={`/h/${displayHiveName}`}
-              className="underline underline-offset-2 font-semibold text-gray-900 hover:text-gray-700 shrink-0"
+              className="underline text-sm underline-offset-2 font-semibold text-gray-900 hover:text-gray-700 shrink-0"
             >
               h/{displayHiveName}
             </Link>
@@ -84,12 +86,12 @@ const PostComponent = ({ post, hiveName, commentAmt }: PostComponentProps) => {
           <Dot className="shrink-0" />
           <Link
             href={`/u/${authorUsername}`}
-            className="truncate hover:text-black"
+            className="truncate text-xs hover:text-black"
           >
-            Posted by u/{authorUsername}
+            u/{authorUsername}
           </Link>
           <Dot className="shrink-0" />
-          <span className="shrink-0">
+          <span className="shrink-0 text-xs">
             {formatTimeToNow(new Date(post.createdAt))}
           </span>
         </div>
@@ -99,7 +101,7 @@ const PostComponent = ({ post, hiveName, commentAmt }: PostComponentProps) => {
           hiveName={displayHiveName}
         />
       </div>
-      <h1 className="text-gray-900 text-sm font-semibold leading-tight">
+      <h1 className="text-gray-900 text-xs mt-2 font-semibold leading-tight px-3">
         <Link
           href={`/h/${displayHiveName}/post/${postId}`}
           className="hover:text-gray-700 transition-colors duration-150"
@@ -108,16 +110,17 @@ const PostComponent = ({ post, hiveName, commentAmt }: PostComponentProps) => {
         </Link>
       </h1>
       <EditorOutput content={post.content} />
-      <div className="flex items-center justify-between">
-        <Link
-          href={`/h/${displayHiveName}/post/${postId}`}
-          className="flex items-center gap-2 text-gray-500 hover:text-gray-700 transition-colors duration-150"
+      <div className="flex items-center px-3 gap-3">
+        <CommentDrawer
+          postId={postId}
+          session={session}
+          commentCount={actualCommentCount}
         >
-          <MessageSquare className="w-4 h-4" />
-          <span className="text-sm">
-            {commentAmt} {commentAmt === 1 ? "Comment" : "Comments"}
-          </span>
-        </Link>
+          <button className="flex items-center text-xs gap-1 text-muted-foreground hover:text-foreground transition-colors">
+            <MessageSquare className="size-6 md:size-5" />
+            <span>{actualCommentCount}</span>
+          </button>
+        </CommentDrawer>
 
         {votesLoading ? (
           <div className="flex items-center gap-2">

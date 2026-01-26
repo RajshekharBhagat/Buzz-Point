@@ -6,7 +6,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
 import { FC, useEffect, useState } from "react";
-import { Button } from "./ui/button";
 import { Session } from "next-auth";
 
 type VoteType = "upVote" | "downVote" | null;
@@ -109,29 +108,29 @@ const PostVoteClient: FC<PostVoteClientProps> = ({
   };
 
   return (
-    <div className="flex items-center">
-      <Button
+    <div className="flex items-center gap-3">
+      <button
         onClick={() => handleVote("upVote")}
-        variant={"ghost"}
+        disabled={isPending}
         className={cn(
-          "text-sm flex items-center",
-          userVoteType === "upVote" ? "text-green-500" : null
+          "flex items-center gap-1 text-xs",
+          userVoteType === "upVote" ? "text-primary" : "text-muted-foreground"
         )}
       >
-        <ThumbsUpIcon className="size-5" />
+        <ThumbsUpIcon className="size-6 md:size-5" />
         {upVote}
-      </Button>
-      <Button
+      </button>
+      <button
         onClick={() => handleVote("downVote")}
-        variant={"ghost"}
+        disabled={isPending}
         className={cn(
-          "text-sm flex items-center",
-          userVoteType === "downVote" ? "text-green-500" : null
+          "flex items-center gap-1 text-xs",
+          userVoteType === "downVote" ? "text-destructive" : "text-muted-foreground"
         )}
       >
-        <ThumbsDownIcon className="size-5" />
+        <ThumbsDownIcon className="size-6 md:size-5" />
         {downVote}
-      </Button>
+      </button>
     </div>
   );
 };

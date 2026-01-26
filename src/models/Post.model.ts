@@ -49,6 +49,7 @@ export type ApiPost = {
     name: string;
   };
   comments: string[];
+  commentCount?: number;
 }
 
 export interface Post extends Document {

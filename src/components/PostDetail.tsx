@@ -35,30 +35,30 @@ const PostDetail = ({ post, commentCount }: PostDetailProps) => {
   const authorId = post.author?._id?.toString() || "";
 
   return (
-    <div className="bg-white px-4 py-5 flex flex-col space-y-5 rounded-lg shadow-md mt-5 hover:shadow-lg transition-shadow duration-200">
-      <div className="flex items-center justify-between gap-0.5 text-xs md:text-sm text-gray-500">
+    <div className="bg-card border border-border rounded-lg shadow-sm p-4">
+      <div className="flex items-center justify-between gap-0.5 text-sm md:text-base text-muted-foreground pb-3 border-b border-border mb-4">
         <div className="flex items-center max-w-[80%] min-w-0">
           {displayHiveName && displayHiveName !== "unknown" ? (
             <Link
               href={`/h/${displayHiveName}`}
-              className="underline underline-offset-2 font-semibold text-gray-900 hover:text-gray-700 shrink-0"
+              className="underline text-sm underline-offset-2 font-semibold text-foreground hover:text-primary shrink-0"
             >
               h/{displayHiveName}
             </Link>
           ) : (
-            <span className="font-semibold text-gray-900 shrink-0">
+            <span className="font-semibold text-foreground shrink-0">
               h/unknown
             </span>
           )}
           <Dot className="shrink-0" />
           <Link
             href={`/u/${authorUsername}`}
-            className="truncate hover:text-black"
+            className="truncate hover:text-foreground"
           >
-            Posted by u/{authorUsername}
+            u/{authorUsername}
           </Link>
           <Dot className="shrink-0" />
-          <span className="shrink-0">
+          <span className="shrink-0 text-xs">
             {formatTimeToNow(post.createdAt)}
           </span>
         </div>
@@ -69,14 +69,14 @@ const PostDetail = ({ post, commentCount }: PostDetailProps) => {
         />
       </div>
 
-      <h1 className="text-gray-900 text-lg md:text-xl font-semibold leading-tight">
+      <h1 className="text-foreground text-lg md:text-xl font-semibold leading-tight mb-4">
         {post.title}
       </h1>
 
       <EditorOutput content={post.content} />
 
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-gray-500 hover:text-gray-700 transition-colors duration-150">
+      <div className="flex items-center justify-between pt-4 border-t border-border">
+        <div className="flex items-center gap-2 text-muted-foreground">
           <MessageSquare className="w-4 h-4" />
           <span className="text-sm">
             {commentCount} {commentCount === 1 ? "Comment" : "Comments"}

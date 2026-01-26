@@ -3,9 +3,10 @@
 import { Session } from "next-auth";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Loader2 } from "lucide-react";
+import { Loader2, Send } from "lucide-react";
 import { useCreateComment } from "../hooks/useComments";
-import { Textarea } from "./ui/textarea";
+import { Input } from "./ui/input";
+import UserAvatar from "./UserAvatar";
 
 interface CommentFormProps {
   postId: string;
@@ -47,50 +48,38 @@ const CommentForm = ({
     );
   };
 
-  const handleCancel = () => {
-    setContent("");
-    onCancel?.();
-  };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <Textarea
-        value={content}
-        onChange={(e) => setContent(e.target.value)}
-        placeholder={placeholder}
-        className="min-h-[120px] resize-none border-gray-300 focus:border-blue-500 focus:ring-blue-500 rounded-lg"
-        disabled={isPending}
+    <form onSubmit={handleSubmit} className="flex items-center gap-3">
+      {/* User Avatar */}
+      <UserAvatar
+        user={session.user}
+        className="w-8 h-8 flex-shrink-0"
       />
 
-      <div className="flex items-center justify-between">
-        <div className="text-xs text-gray-500">
-          {content.length > 0 && `${content.length} characters`}
-        </div>
+      {/* Input Field */}
+      <div className="flex-1 relative">
+        <Input
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+          placeholder={placeholder}
+          className="pr-12 h-10 text-sm border-border focus:border-primary"
+          disabled={isPending}
+          maxLength={500}
+        />
 
-        <div className="flex items-center gap-3">
-          {onCancel && (
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={handleCancel}
-              disabled={isPending}
-              size="sm"
-              className="text-gray-600 hover:text-gray-800"
-            >
-              Cancel
-            </Button>
+        {/* Send Button */}
+        <button
+          type="submit"
+          disabled={isPending || !content.trim()}
+          className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-primary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        >
+          {isPending ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <Send className="w-4 h-4" />
           )}
-
-          <Button
-            type="submit"
-            disabled={isPending || !content.trim()}
-            size="sm"
-            className="bg-blue-600 hover:bg-blue-700 text-white px-6"
-          >
-            {isPending && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
-            {parentCommentId ? "Reply" : "Comment"}
-          </Button>
-        </div>
+        </button>
       </div>
     </form>
   );

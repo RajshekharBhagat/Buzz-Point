@@ -43,12 +43,12 @@ const PostFeed = ({ type='feed',hiveName,username,fields='hive,author,comments'}
     return (
       <div className="w-full flex flex-col items-center justify-center h-full p-6 bg-white  rounded-xl shadow-md shadow-black/20">
         <div className="flex items-center gap-4 mb-4">
-        <FrownIcon className="text-green-400 size-20" />
+        <FrownIcon className="text-blue-400 size-20" />
         <span className="flex flex-col max-w-sm">
-          <h1 className="text-green-400 text-2xl font-semibold">Sorry for the inconvenience</h1>
+          <h1 className="text-blue-400 text-2xl font-semibold">Sorry for the inconvenience</h1>
           <p className="text-gray-700 text-sm">We are trying hard to solve the issue. Please try after sometime.</p>
         </span>
-        </div>
+        </div>  
           <Button 
             onClick={() => refetch()} 
             className={buttonVariants({variant:'default'})}
@@ -93,7 +93,7 @@ const PostFeed = ({ type='feed',hiveName,username,fields='hive,author,comments'}
             <PostComponent
               post={post}
               hiveName={hiveName ? hiveName : post.hive.name}
-              commentAmt={post.comments.length}
+              commentAmt={post.commentCount || 0}
             />
           </li>
         );
@@ -103,7 +103,7 @@ const PostFeed = ({ type='feed',hiveName,username,fields='hive,author,comments'}
       )}
       {isLoading && posts.length === 0 && (
         <li className="flex justify-center p-4">
-          <Loader2Icon className="size-14 text-green-400 animate-spin" />
+          <Loader2Icon className="size-14 text-blue-400 animate-spin" />
         </li>
       )}
     </ul>

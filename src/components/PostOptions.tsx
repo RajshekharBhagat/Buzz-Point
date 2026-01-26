@@ -11,7 +11,7 @@ import {
   useSavePostById,
   useUnsavePostById,
 } from "@/hooks/use-post";
-import { Bookmark, BookmarkX, MoreHorizontal, Trash2 } from "lucide-react";
+import { Bookmark, BookmarkX, MoreHorizontal, MoreVertical, Trash2 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
 
@@ -39,18 +39,18 @@ const PostOptions = ({ postId, author, hiveName }: PostOptionsProps) => {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger>
-        <MoreHorizontal className="h-4 w-4 text-muted-foreground" />
+        <MoreVertical className="size-4 text-muted-foreground" />
       </DropdownMenuTrigger>
       {session?.user && (
-        <DropdownMenuContent align="end" className="w-[10rem] bg-white">
+        <DropdownMenuContent align="end" className="w-[10rem] bg-white text-xs">
           {isSaved ? (
             <DropdownMenuItem onClick={() => unSavePost()}>
-              <BookmarkX className="mr-2 h-4 w-4" />
+              <BookmarkX className="mr-2 size-3" />
               Unsave
             </DropdownMenuItem>
           ) : (
             <DropdownMenuItem onClick={() => savePost()}>
-              <Bookmark className="mr-2 h-4 w-4" />
+              <Bookmark className="mr-2 size-3" />
               Save
             </DropdownMenuItem>
           )}
@@ -59,7 +59,7 @@ const PostOptions = ({ postId, author, hiveName }: PostOptionsProps) => {
               onClick={() => deletePost()}
               className="text-red-500 focus:text-red-500"
             >
-              <Trash2 className="mr-2 h-4 w-4" />
+              <Trash2 className="mr-2 size-3" />
               Delete
             </DropdownMenuItem>
           )}

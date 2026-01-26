@@ -40,61 +40,61 @@ const Comment = ({
     );
   };
 
-  const indentStyle = depth > 0 ? { marginLeft: `${Math.min(depth * 24, 96)}px` } : {};
+  const indentStyle = depth > 0 ? { marginLeft: `${Math.min(depth * 16, 80) + 8}px` } : {};
 
   return (
     <div
-      className="comment bg-white rounded-xl p-5 shadow-sm border border-gray-100 hover:shadow-lg hover:border-gray-200 transition-all duration-200"
+      className="comment bg-card rounded-lg p-3 md:p-4 shadow-sm border border-border hover:shadow-md transition-all duration-200 relative"
       style={indentStyle}
     >
       {/* Comment Header */}
-      <div className="flex items-center gap-3 mb-3">
+      <div className="flex items-center gap-2 mb-2">
         <UserAvatar
           user={comment.author}
-          className="w-8 h-8 ring-2 ring-gray-100"
+          className="w-6 h-6 md:w-8 md:h-8 ring-1 ring-border"
         />
-        <div className="flex items-center gap-2 text-sm">
+        <div className="flex items-center gap-1.5 text-xs md:text-sm">
           <Link
             href={`/u/${comment.author.username}`}
-            className="font-semibold text-gray-900 hover:text-blue-600 transition-colors"
+            className="font-semibold text-foreground hover:text-primary transition-colors"
           >
-            {comment.author.name || comment.author.username}
+            u/{comment.author.username}
           </Link>
-          <span className="text-gray-400">•</span>
-          <span className="text-gray-500">{formatTimeToNow(new Date(comment.createdAt))}</span>
+          <span className="text-muted-foreground">•</span>
+          <span className="text-muted-foreground">{formatTimeToNow(new Date(comment.createdAt))}</span>
         </div>
       </div>
 
       {/* Comment Content */}
-      <div className="text-gray-800 mb-4 leading-relaxed whitespace-pre-wrap pl-11">
+      <div className="text-foreground mb-3 leading-relaxed whitespace-pre-wrap text-sm md:text-base">
         {comment.content}
       </div>
 
       {/* Comment Actions */}
-      <div className="flex items-center justify-between pl-11">
-        <div className="flex items-center gap-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3 md:gap-4">
           {/* Like Button */}
           <button
             onClick={handleLike}
             disabled={isPending || !session}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-full transition-all duration-200 ${
+            className={`flex items-center gap-1 px-2 py-1 rounded-md transition-all duration-200 text-xs md:text-sm ${
               isLiked
-                ? "text-red-600 bg-red-50 hover:bg-red-100"
-                : "text-gray-500 hover:text-red-600 hover:bg-red-50"
+                ? "text-destructive bg-destructive/5 hover:bg-destructive/10"
+                : "text-muted-foreground hover:text-destructive hover:bg-destructive/5"
             } ${!session ? "cursor-not-allowed opacity-50" : ""}`}
           >
-            <Heart className={`w-4 h-4 ${isLiked ? "fill-current" : ""}`} />
-            <span className="text-sm font-medium">{comment.likeCount + (isLiked ? 1 : 0)}</span>
+            <Heart className={`w-3 h-3 md:w-4 md:h-4 ${isLiked ? "fill-current" : ""}`} />
+            <span className="font-medium">{comment.likeCount + (isLiked ? 1 : 0)}</span>
           </button>
 
           {/* Reply Button */}
           {session && (
             <button
               onClick={onReply}
-              className="flex items-center gap-2 px-3 py-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-full transition-all duration-200"
+              className="flex items-center gap-1 px-2 py-1 text-muted-foreground hover:text-primary hover:bg-primary/5 rounded-md transition-all duration-200 text-xs md:text-sm"
             >
-              <MessageSquare className="w-4 h-4" />
-              <span className="text-sm font-medium">Reply</span>
+              <MessageSquare className="w-3 h-3 md:w-4 md:h-4" />
+              <span className="font-medium">Reply</span>
             </button>
           )}
 
@@ -102,18 +102,18 @@ const Comment = ({
           {comment.replyCount > 0 && (
             <button
               onClick={onToggleReplies}
-              className="flex items-center gap-2 px-3 py-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-full transition-all duration-200"
+              className="flex items-center gap-1 px-2 py-1 text-muted-foreground hover:text-primary hover:bg-primary/5 rounded-md transition-all duration-200 text-xs md:text-sm"
             >
-              <span className="text-sm font-medium">
-                {showReplies ? "Collapse" : `Show ${comment.replyCount} replies`}
+              <span className="font-medium">
+                {showReplies ? "Collapse" : `Show ${comment.replyCount}`}
               </span>
             </button>
           )}
         </div>
 
         {/* More Options */}
-        <button className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-50 rounded-full transition-colors">
-          <MoreHorizontal className="w-4 h-4" />
+        <button className="p-1 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors">
+          <MoreHorizontal className="w-3 h-3 md:w-4 md:h-4" />
         </button>
       </div>
     </div>
