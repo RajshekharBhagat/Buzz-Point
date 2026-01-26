@@ -3,7 +3,7 @@ import axios from "axios";
 import { ApiResponse } from "../../types/ApiResponse";
 import { useToast } from "./use-toast";
 import { INFINITE_SCROLLING_PAGINATION_RESULTS } from "@/config";
-import { ExtendedPost } from "@/models/Post.model";
+import { ApiPost } from "@/models/Post.model";
 import { Session } from "inspector/promises";
 
 
@@ -56,7 +56,7 @@ export const useInfinitePosts = ({
     queryFn: async ({ pageParam = 1 }) => {
       const query = buildQueryString(pageParam);
       const { data: response } = await axios.get(query);
-      return response.posts as ExtendedPost[];
+      return response.posts as ApiPost[];
     },
     initialPageParam: 1,
     getNextPageParam: (lastPage, pages) => {

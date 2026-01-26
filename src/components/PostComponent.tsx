@@ -1,6 +1,6 @@
 "use client";
 import { formatTimeToNow } from "@/lib/utils";
-import { ExtendedPost } from "@/models/Post.model";
+import { ApiPost } from "@/models/Post.model";
 import { Dot, MessageSquare } from "lucide-react";
 import React, { useEffect, useState, useCallback } from "react";
 import EditorOutput from "./EditorOutput";
@@ -12,7 +12,7 @@ import { useGetVotesByPostId } from "@/hooks/useVotes";
 
 interface PostComponentProps {
   hiveName: string;
-  post: ExtendedPost;
+  post: ApiPost;
   commentAmt: number;
 }
 
@@ -89,7 +89,9 @@ const PostComponent = ({ post, hiveName, commentAmt }: PostComponentProps) => {
             Posted by u/{authorUsername}
           </Link>
           <Dot className="shrink-0" />
-          <span className="shrink-0">{formatTimeToNow(post.createdAt)}</span>
+          <span className="shrink-0">
+            {formatTimeToNow(new Date(post.createdAt))}
+          </span>
         </div>
         <PostOptions
           postId={postId}

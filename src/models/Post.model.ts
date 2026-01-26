@@ -11,6 +11,46 @@ export type ExtendedPost = Post & {
   hive: Hive,
 }
 
+// Type for populated post data from database queries
+export type PopulatedPost = {
+  _id: string;
+  title: string;
+  content: any;
+  createdAt: Date;
+  updatedAt: Date;
+  author: {
+    _id: string;
+    name: string;
+    username: string;
+    image: string;
+  };
+  hive: {
+    _id: string;
+    name: string;
+  };
+  comments: string[]; // ObjectIds as strings
+}
+
+// Type for posts returned from API (JSON serialized)
+export type ApiPost = {
+  _id: string;
+  title: string;
+  content: any;
+  createdAt: string;
+  updatedAt: string;
+  author: {
+    _id: string;
+    name: string;
+    username: string;
+    image: string;
+  };
+  hive: {
+    _id: string;
+    name: string;
+  };
+  comments: string[];
+}
+
 export interface Post extends Document {
   _id: Types.ObjectId;
   title: string;
