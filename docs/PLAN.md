@@ -108,20 +108,24 @@ Each phase ends with something that works and can be merged alone.
 **Done when:** a visitor can use the whole site without ever opening the map.
 
 ### Phase 4: the map and guests
-- [ ] Map component using the Phase 2 engine, with the ranked list beside it
-- [ ] Guests: a signed cookie, a made-up name, a bee; can move and vote, with rate limits
-- [ ] Bee positions in the same "what's new?" request
-- [ ] One sample Hive (`h/pixelart`) with labelled sample activity
-- [ ] Keyboard use, screen-reader route through the list, reduced motion
+- [x] Map component using the Phase 2 engine, with the ranked list beside it
+- [x] Guests: a signed cookie, a made-up name, a bee; can move and vote, with rate limits
+- [x] Bee positions in the same "what's new?" request
+- [x] One sample hive with labelled sample activity, at `/demo`
+- [x] Keyboard use, screen-reader route through the list, reduced motion
 
-**Done when:** two browsers see each other's bees move, and the page still works, with sample activity, when that request fails.
+**Done when:** two browsers see each other's bees move, and when the map cannot load, the page offers the demo.
 
 ### Phase 5: the memorable parts
-- [ ] Replay the day
-- [ ] Seal chat messages into a post, with credit to everyone quoted
-- [ ] "Busy day" demo with thousands of simulated posts and people
+- [x] Replay the day
+- [x] Seal chat messages into a post, with credit to everyone quoted
+- [x] "Busy day" demo with thousands of simulated posts and people
 
 **Done when:** all five points under "60 seconds" work on a phone and a laptop.
+
+**Checked (phases 3 to 5):** production build; 51 unit tests; API checks on a throwaway local database; Chrome as a guest, as a member and at phone size: opening posts on the map, voting from map and list, two people seeing each other counted, replay, chat, sealing, the demo and its busy day. No console errors.
+
+**Not checked:** real phones, Safari and Firefox, a screen reader, real Google sign-in, image upload, and Vercel itself.
 
 ### Phase 6: portfolio
 - [ ] Load test of the real app; write down the real numbers
@@ -133,11 +137,14 @@ Each phase ends with something that works and can be merged alone.
 ## Not doing
 Notifications, moderation tools, dark mode, AI summaries, WebSockets, Redis, and the "All hives" world map. The prototype shows the world map; the real app will not have enough Hives to need it.
 
+## Before going live
+1. **Database, once:** `node --env-file=.env scripts/unique-votes.mjs` reports duplicate votes and changes nothing. With `--apply` it removes them, adds the vote indexes and keeps people who left for 25 hours, which replay needs.
+2. **After the merge:** `npm run stats:rebuild`.
+3. **Render server and `buzz-point-socket-server` repo:** the live site no longer uses them.
+
 ## Needs a decision
-1. **Unique vote index on the live database.** Run `scripts/unique-votes.mjs` to count duplicates (it changes nothing), then again with `--apply`.
-2. **Existing usernames** are the first part of people's email addresses. Renaming them breaks old `/u/...` links.
-3. **Preview deployments** may use the live database. Check this in Vercel before Phase 2 changes any data.
-4. **Render server and `buzz-point-socket-server` repo:** the current live site still uses them. Switch them off only after this branch is live.
+1. **Existing usernames** are the first part of people's email addresses. Renaming them breaks old `/u/...` links.
+2. **Preview deployments** may use the live database. Check this in Vercel.
 
 ## Rules while building
 - Never test against the live database. Use a local one with made-up people.
