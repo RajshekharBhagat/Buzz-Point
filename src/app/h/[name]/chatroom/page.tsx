@@ -1,22 +1,27 @@
-import HiveChatroom from '@/components/HiveChatRoom';
-import dbConnect from '@/lib/dbConnect';
-import HiveModel, { Hive } from '@/models/Hives.model';
-import { TriangleAlertIcon } from 'lucide-react';
-import React from 'react'
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import HiveChatroom from "@/components/HiveChatRoom";
+import HiveCrumb from "@/components/HiveCrumb";
+import { getHive } from "../getHive";
 
-const Page = async({params}:{params: Promise<{name: string}>}) => {
-  const {name} = await params;
-  await dbConnect();
-  const hive = await HiveModel.findOne<Hive>({name});
-  if(!hive) {
-    return <div className='flex flex-col items-center justify-center'>
-      <TriangleAlertIcon className='size-14 text-green-500 animate-pulse' />
-      <h1 className='text-xl text-gray-800 font-semibold'>Hive not found</h1>
-    </div>
-  }
-  return (
-    <HiveChatroom hive={JSON.parse(JSON.stringify(hive))} />
-  )
+interface PageProps {
+  params: Promise<{ name: string }>;
 }
 
-export default Page
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const hive = await getHive((await params).name);
+  return hive ? { title: `Chat in h/${hive.name}` } : {};
+}
+
+const Page = async ({ params }: PageProps) => {
+  const hive = await getHive((await params).name);
+  if (!hive) notFound();
+  return (
+    <>
+      <HiveCrumb hiveName={hive.name} />
+      <HiveChatroom hive={{ _id: hive._id, name: hive.name }} />
+    </>
+  );
+};
+
+export default Page;

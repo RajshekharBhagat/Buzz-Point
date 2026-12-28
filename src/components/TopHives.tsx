@@ -1,45 +1,49 @@
-import { useGetTopHives } from "@/hooks/use-hive";
-import { ChevronRightIcon } from "lucide-react";
+"use client";
 import Link from "next/link";
-import TopHivesSkeleton from "./TopHiveSkeleton";
+import { useGetTopHives } from "@/hooks/use-hive";
+import { hivePath } from "@/lib/paths";
+import Bee from "./Bee";
+import Hex from "./Hex";
+import { Skeleton } from "./ui/skeleton";
 
+const ON_PHONES = 6;
+
+/** The hives with the most members. */
 const TopHives = () => {
-  const { data: topHives, isLoading } = useGetTopHives();
-  if (isLoading) {
-    return <TopHivesSkeleton />;
-  }
+  const { data: hives, isLoading, isError } = useGetTopHives();
+  if (isError || (hives && !hives.length)) return null;
   return (
-    <div className="bg-card border border-border md:rounded-lg shadow-sm overflow-hidden">
-      <h1 className="bg-primary/5 px-3 py-3 text-center font-semibold text-sm border-b border-border">
-        Top Hives
-      </h1>
-      <ul className="w-full flex flex-col divide-y divide-border">
-        {topHives?.map((hive) => (
-          <Link
-            key={hive._id.toString()}
-            href={`/h/${hive.name}`}
-            className="w-full flex flex-col px-3 py-3 hover:bg-muted/50 transition-colors group"
-          >
-            <span className="flex w-full items-center justify-between gap-2">
-              <h1 className="font-semibold text-sm text-foreground truncate">
-                h/{hive.name}
-              </h1>
-              <span className="flex items-center gap-2 text-muted-foreground">
-                <p className="text-xs shrink-0">
-                  {hive.subscriberCount}
-                </p>
-                <ChevronRightIcon className="w-4 h-4 group-hover:translate-x-1 transition-transform duration-200" />
+    <section aria-labelledby="top-hives" className="lg:rounded-lg lg:bg-white lg:p-2">
+      <h2 id="top-hives" className="sr-only px-3 pb-2 pt-3 font-pixel text-[25px] leading-none lg:not-sr-only lg:px-3 lg:pb-2 lg:pt-3">
+        Hives
+      </h2>
+      {isLoading && (
+        <div className="grid grid-cols-3 gap-2 lg:grid-cols-1 lg:p-3">
+          <Skeleton className="h-11" />
+          <Skeleton className="h-11" />
+          <Skeleton className="h-11" />
+        </div>
+      )}
+      {/* short labels in a row on phones, so the posts stay in sight */}
+      <ul className="flex flex-wrap gap-2 lg:block">
+        {hives?.map((hive, i) => (
+          <li key={hive._id} className={i < ON_PHONES ? "min-w-0" : "max-lg:hidden"}>
+            <Link href={hivePath(hive.name)} className="flex min-h-11 items-center gap-3 rounded-lg bg-white px-3 hover:bg-tint lg:p-2.5">
+              <Hex colour="hsl(var(--wax))" className="max-lg:hidden">
+                <Bee name={hive.name} className="w-9" />
+              </Hex>
+              <span className="min-w-0 leading-snug">
+                <span className="block truncate font-bold">h/{hive.name}</span>
+                <span className="block text-sm text-soft max-lg:hidden">
+                  {hive.subscriberCount} {hive.subscriberCount === 1 ? "member" : "members"}
+                </span>
+                {hive.description && <span className="line-clamp-2 text-sm max-lg:hidden">{hive.description}</span>}
               </span>
-            </span>
-            {hive.description && (
-              <p className="text-muted-foreground text-xs mt-1 line-clamp-2">
-                {hive.description}
-              </p>
-            )}
-          </Link>
+            </Link>
+          </li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 };
 

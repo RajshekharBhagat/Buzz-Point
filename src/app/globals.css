@@ -43,6 +43,68 @@
   :focus-visible {
     @apply outline outline-[3px] outline-offset-2 outline-ink;
   }
+  /* an ink outline would disappear on ink */
+  .bg-ink :focus-visible {
+    @apply outline-wax;
+  }
+  ::selection {
+    @apply bg-ink text-white;
+  }
+}
+
+/* The editor brings its own blue and grey. */
+@layer components {
+  .post-editor {
+    .ce-block__content,
+    .ce-toolbar__content {
+      max-width: none;
+    }
+    /* room for the + and move buttons inside the box */
+    @media (min-width: 651px) {
+      .codex-editor {
+        padding-left: 60px;
+      }
+      .ce-toolbar {
+        left: 60px;
+      }
+    }
+    .cdx-input,
+    .ce-code__textarea,
+    .tc-cell,
+    .image-tool .cdx-button,
+    .link-tool__input {
+      @apply rounded-lg border-input text-ink shadow-none;
+    }
+    .cdx-button {
+      @apply bg-tint font-semibold text-ink shadow-none;
+    }
+    .ce-toolbar__plus,
+    .ce-toolbar__settings-btn {
+      @apply text-ink hover:bg-tint;
+    }
+    .ce-block--selected .ce-block__content {
+      @apply bg-tint;
+    }
+    .ce-paragraph[data-placeholder]::before,
+    .ce-paragraph[data-placeholder-active]::before {
+      @apply text-soft;
+    }
+    h3 {
+      @apply text-xl font-bold;
+    }
+    h4 {
+      @apply font-bold;
+    }
+  }
+  .ce-popover {
+    --color-background-item-hover: hsl(var(--tint));
+    --color-background-item-focus: hsl(var(--tint));
+    --color-shadow-item-focus: hsl(var(--ink));
+    --color-text-primary: hsl(var(--ink));
+    --color-text-secondary: hsl(var(--soft));
+    --color-border: hsl(var(--ink));
+    --color-shadow: transparent;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

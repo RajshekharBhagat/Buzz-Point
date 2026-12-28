@@ -1,105 +1,44 @@
 "use client";
-
-import { Session } from "next-auth";
-import CommentForm from "./CommentForm";
-import { Loader2, MessageSquare } from "lucide-react";
+import { useSession } from "next-auth/react";
+import { useComments } from "@/hooks/useComments";
 import CommentThread from "./CommentThread";
-import { useComments } from "../hooks/useComments";
-import { NestedComment } from "../../types/comment";
+import { Button } from "./ui/button";
+import { Skeleton } from "./ui/skeleton";
 
-interface CommentSectionProps {
-  postId: string;
-  session: Session | null;
-  showHeader?: boolean;
-  showCommentForm?: boolean;
-}
-
-const CommentSection = ({ postId, session, showHeader = true, showCommentForm = true }: CommentSectionProps) => {
-  const {
-    data: comments,
-    isLoading,
-    error,
-    hasNextPage,
-    fetchNextPage,
-    isFetchingNextPage,
-  } = useComments(postId);
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-6">
-        <Loader2 className="w-5 h-5 animate-spin text-primary" />
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="text-center py-6 text-destructive">
-        Failed to load comments
-      </div>
-    );
-  }
+const CommentSection = ({ postId }: { postId: string }) => {
+  const { status } = useSession();
+  const { data, isLoading, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = useComments(postId);
+  const comments = [...new Map(data?.pages.flatMap((page) => page.data).map((c) => [c._id, c])).values()];
 
   return (
-    <div className={showHeader ? "mt-8 border-t border-gray-200 pt-8" : "space-y-4"}>
-      {/* Comments Header */}
-      {showHeader && (
-        <div className="flex items-center justify-between mb-6">
-          <h3 className="text-lg font-semibold text-gray-900">
-            Comments ({comments?.pages.flat().reduce((acc, page) => acc + page.data.length, 0) || 0})
-          </h3>
+    <section aria-labelledby={`replies-${postId}`} aria-busy={isLoading}>
+      <h2 id={`replies-${postId}`} className="mb-3 text-lg font-bold">
+        Replies
+      </h2>
+      {isLoading && (
+        <div className="grid gap-4">
+          <Skeleton className="h-14" />
+          <Skeleton className="h-14 w-4/5" />
         </div>
       )}
-
-      {/* Comment Form */}
-      {session && showCommentForm && (
-        <div className="mb-6 p-4 bg-muted/30 rounded-lg border border-border">
-          <CommentForm postId={postId} session={session} />
+      {error && !data && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p>The replies didn&apos;t load.</p>
+          <Button variant="outline" onClick={() => refetch()}>Try again</Button>
         </div>
       )}
-
-      {/* Comments */}
-      <div className="space-y-6">
-        {comments?.pages.map((page, pageIndex) => (
-          <div key={pageIndex} className="space-y-6">
-            {page.data.map((comment: NestedComment) => (
-              <CommentThread
-                key={comment._id}
-                comment={comment}
-                session={session}
-                postId={postId}
-                depth={0}
-              />
-            ))}
-          </div>
+      {data && !comments.length && <p className="text-soft">No replies yet. The first one warms this post up.</p>}
+      <ul className="grid grid-cols-1 gap-3">
+        {comments.map((comment) => (
+          <CommentThread key={comment._id} comment={comment} signedIn={status === "authenticated"} />
         ))}
-      </div>
-
-      {/* No Comments Message */}
-      {comments && comments.pages.flat().every(page => page.data.length === 0) && !isLoading && (
-        <div className="text-center py-8 text-muted-foreground">
-          <MessageSquare className="w-10 h-10 mx-auto mb-3 text-muted-foreground/50" />
-          <p className="text-base font-medium">No comments yet</p>
-          <p className="text-sm">Be the first to share your thoughts!</p>
-        </div>
-      )}
-
-      {/* Load More Button */}
+      </ul>
       {hasNextPage && (
-        <div className="text-center py-4">
-          <button
-            onClick={() => fetchNextPage()}
-            disabled={isFetchingNextPage}
-            className="inline-flex items-center px-4 py-2 text-sm font-medium text-primary bg-primary/5 hover:bg-primary/10 rounded-full transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {isFetchingNextPage ? (
-              <Loader2 className="w-4 h-4 animate-spin mr-2" />
-            ) : null}
-            Load More Comments
-          </button>
-        </div>
+        <Button variant="outline" className="mt-4 w-full" onClick={() => fetchNextPage()} isLoading={isFetchingNextPage}>
+          More replies
+        </Button>
       )}
-    </div>
+    </section>
   );
 };
 

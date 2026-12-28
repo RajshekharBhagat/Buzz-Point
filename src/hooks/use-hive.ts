@@ -37,7 +37,7 @@ export const useGetHiveByName = (hiveName: string) => {
     queryFn: async ({ queryKey }) => {
       const [, hiveName] = queryKey;
       const { data: response } = await axios.get<ApiResponse<HiveDetails>>(
-        `/api/hive?hiveName=${hiveName}`
+        `/api/hive?hiveName=${encodeURIComponent(hiveName)}`
       );
       if (!response.success) {
         throw new Error('Hive not found')
@@ -52,6 +52,7 @@ export const useSubscribeToHive = (hiveId: string, hiveName: string) => {
   const {loginToast} = useCustomToast();
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: ["join", hiveName],
     mutationFn: async () => {
       const { data } = await axios.post("/api/hive/subscribe",{hiveId});
       return data;
@@ -71,8 +72,8 @@ export const useSubscribeToHive = (hiveId: string, hiveName: string) => {
     },
     onSuccess: (data) => {
       toast({
-        title: `Subscribed`,
-        description: `You are now subscribed to h/${hiveName}`,
+        title: `You joined h/${hiveName}`,
+        description: "You can post and chat here now.",
       });
       queryClient.invalidateQueries({queryKey:['hive',hiveName]})
     },
@@ -90,7 +91,7 @@ export const useSubscribeToHive = (hiveId: string, hiveName: string) => {
         })
       }
       toast({
-        title: "Something Went Wrong.",
+        title: "Something went wrong",
         description: "Please try again later.",
         variant: "destructive",
       });
@@ -125,8 +126,7 @@ export const useUnSubscribeToHive = (hiveId: string, hiveName: string) => {
     },
     onSuccess: () => {
       toast({
-        title: "Unsubscribed.",
-        description: `You are now unsubscribed to ${hiveName}`,
+        title: `You left h/${hiveName}`,
       });
     },
     onError: (error,_,context) => {

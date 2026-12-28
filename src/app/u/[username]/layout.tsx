@@ -1,29 +1,26 @@
-import MaxWidthWrapper from "@/components/MaxWidthWrapper";
-import PostFeed from "@/components/PostFeed";
-import UserPageSideBar from "@/components/UserPageSideBar";
-import { useGetUserByUsername } from "@/hooks/useUser";
-import React, { ReactNode } from "react";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import UserHeader from "@/components/UserHeader";
+import { getUser } from "./getUser";
 
-const Layout = async ({
-  params,
-  children,
-}: {
+interface LayoutProps {
+  children: React.ReactNode;
   params: Promise<{ username: string }>;
-  children: ReactNode;
-}) => {
-  const { username } = await params;
+}
 
+export async function generateMetadata({ params }: LayoutProps): Promise<Metadata> {
+  const user = await getUser((await params).username);
+  return user ? { title: user.name } : {};
+}
+
+const Layout = async ({ children, params }: LayoutProps) => {
+  const user = await getUser((await params).username);
+  if (!user) notFound();
   return (
-    <MaxWidthWrapper>
-      <div className="relative w-full grid grid-cols-1 lg:grid-cols-3 gap-y-4 lg:gap-x-4 py-3">
-        <div className="relative col-span-2 w-full">
-        {children}
-        </div>
-        <div className="w-full order-first lg:order-last mt-5">
-        <UserPageSideBar username={username} />
-        </div>
-      </div>
-    </MaxWidthWrapper>
+    <div className="mx-auto max-w-[820px] px-3 py-6 sm:px-5 sm:py-8">
+      <UserHeader user={user} />
+      <div className="mt-6">{children}</div>
+    </div>
   );
 };
 

@@ -1,6 +1,4 @@
 "use client";
-
-import { Session } from "next-auth";
 import { useState } from "react";
 import { NestedComment } from "../../types/comment";
 import Comment from "./Comment";
@@ -8,116 +6,48 @@ import CommentForm from "./CommentForm";
 
 interface CommentThreadProps {
   comment: NestedComment;
-  session: Session | null;
-  postId: string;
-  depth: number;
+  signedIn: boolean;
 }
 
-const CommentThread = ({ comment, session, postId, depth }: CommentThreadProps) => {
-  const [showReplyForm, setShowReplyForm] = useState(false);
+const CommentThread = ({ comment, signedIn }: CommentThreadProps) => {
+  const [isReplying, setIsReplying] = useState(false);
   const [showReplies, setShowReplies] = useState(true);
-
-  const handleReplySuccess = () => {
-    setShowReplyForm(false);
-    // Could trigger a refetch here
-  };
+  const hidden = comment.replyCount - comment.replies.length;
 
   return (
-    <div className="comment-thread relative">
-      {/* Vertical tree line for nested comments */}
-      {depth > 0 && (
-        <div
-          className="absolute w-px bg-primary/30"
-          style={{
-            left: `${Math.min((depth - 1) * 16, 64) + 8}px`,
-            top: 0,
-            bottom: '1rem',
-            zIndex: 1
-          }}
-        />
-      )}
-
+    <li>
       <Comment
         comment={comment}
-        session={session}
-        depth={depth}
-        onReply={() => setShowReplyForm(!showReplyForm)}
+        signedIn={signedIn}
+        isReplying={isReplying}
+        onReply={() => setIsReplying(!isReplying)}
         onToggleReplies={() => setShowReplies(!showReplies)}
         showReplies={showReplies}
       />
-
-      {/* Reply Form */}
-      {showReplyForm && session && (
-        <div className="mt-2 relative" style={{ marginLeft: `${Math.min((depth + 1) * 16, 80) + 8}px` }}>
-          {/* Horizontal connector */}
-          <div
-            className="absolute w-4 h-px bg-primary/30 top-2"
-            style={{ left: '-16px', zIndex: 1 }}
+      {isReplying && (
+        <div className="mb-3 mt-1 pl-3 sm:pl-10">
+          <CommentForm
+            postId={comment.post}
+            parentCommentId={comment._id}
+            label={`Reply to ${comment.author?.username ?? "this comment"}`}
+            autoFocus
+            onDone={() => setIsReplying(false)}
           />
-          <div className="bg-muted/30 rounded-lg p-3 border border-border">
-            <CommentForm
-              postId={postId}
-              parentCommentId={comment._id}
-              session={session}
-              onSuccess={handleReplySuccess}
-              onCancel={() => setShowReplyForm(false)}
-              placeholder={`Reply to u/${comment.author.username}...`}
-            />
-          </div>
         </div>
       )}
-
-      {/* Nested Replies */}
-      {showReplies && comment.replies && comment.replies.length > 0 && (
-        <div className="mt-2 space-y-1">
-          {comment.replies.map((reply, index) => (
-            <div key={reply._id} className="relative">
-              {/* Vertical line connecting replies */}
-              {index < comment.replies!.length - 1 && (
-                <div
-                  className="absolute w-px bg-primary/30"
-                  style={{
-                    left: `${Math.min(depth * 16, 64) + 8}px`,
-                    top: '2rem',
-                    bottom: '-0.5rem',
-                    zIndex: 1
-                  }}
-                />
-              )}
-              {/* Horizontal connector */}
-              <div
-                className="absolute w-4 h-px bg-primary/30"
-                style={{
-                  left: `${Math.min(depth * 16, 64) + 8}px`,
-                  top: '2rem',
-                  zIndex: 1
-                }}
-              />
-              <CommentThread
-                comment={reply}
-                session={session}
-                postId={postId}
-                depth={depth + 1}
-              />
-            </div>
+      {showReplies && comment.replies.length > 0 && (
+        <ul className="ml-1.5 mt-1 grid grid-cols-1 gap-3 border-l-4 border-wax pl-3 sm:ml-3.5 sm:pl-4">
+          {comment.replies.map((reply) => (
+            <CommentThread key={reply._id} comment={reply} signedIn={signedIn} />
           ))}
-
-          {/* Load More Replies Button */}
-          {comment.isCollapsed && comment.replyCount > comment.replies.length && (
-            <div className="text-center py-2 relative" style={{ marginLeft: `${Math.min((depth + 1) * 16, 80) + 8}px` }}>
-              {/* Horizontal connector */}
-              <div
-                className="absolute w-4 h-px bg-primary/30 top-2"
-                style={{ left: '-16px', zIndex: 1 }}
-              />
-              <button className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-primary bg-primary/5 hover:bg-primary/10 rounded-full transition-colors">
-                Load {comment.replyCount - comment.replies.length} more replies
-              </button>
-            </div>
-          )}
-        </div>
+        </ul>
       )}
-    </div>
+      {showReplies && hidden > 0 && (
+        <p className="ml-1.5 mt-2 border-l-4 border-wax pl-3 text-sm text-soft sm:ml-3.5 sm:pl-4">
+          {hidden} more {hidden === 1 ? "reply is" : "replies are"} not shown
+        </p>
+      )}
+    </li>
   );
 };
 

@@ -1,83 +1,94 @@
 "use client";
-
-import { formatTimeToNow } from "@/lib/utils";
-import { PopulatedPost } from "@/models/Post.model";
-import { Dot, MessageSquare } from "lucide-react";
-import React from "react";
-import EditorOutput from "./EditorOutput";
-import PostVoteClient from "./PostVoteClient";
+import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { FeedPost, updateCachedPosts } from "@/hooks/use-post";
+import { useNow } from "@/hooks/useNow";
+import { warmth } from "@/lib/hive/heat";
+import { hivePath, postPath, userPath } from "@/lib/paths";
+import EditorOutput from "./EditorOutput";
+import HeatMeter from "./HeatMeter";
 import PostOptions from "./PostOptions";
-import { useSession } from "next-auth/react";
+import PostVote from "./PostVote";
+import TimeAgo from "./TimeAgo";
+import UserAvatar from "./UserAvatar";
 
 interface PostDetailProps {
-  post: PopulatedPost;
+  post: FeedPost;
+  /** server time when the post was loaded */
+  loadedAt: number;
+  titleId?: string;
+  /** in the panel, closing it is better than opening the hive a second time */
+  onDeleted?: () => void;
 }
 
-const PostDetail = ({ post }: PostDetailProps) => {
-  const { data: session } = useSession();
-  const postId = post._id.toString();
+const PostDetail = ({ post: loaded, loadedAt, titleId, onDeleted }: PostDetailProps) => {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const now = useNow(loadedAt);
 
-  const displayHiveName = post.hive?.name || "unknown";
-  const authorUsername = post.author?.username || "unknown";
-  const authorId = post.author?._id?.toString() || "";
+  // read from the cache, so a vote or reply made in the list shows here too
+  const { data: post } = useQuery({
+    queryKey: ["post", loaded._id],
+    queryFn: () => loaded,
+    initialData: loaded,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+
+  // and the other way round: this post was just loaded, so its numbers are newer than the list's
+  useEffect(() => {
+    const { upVotes, downVotes, userVote, replyCount, hotKey } = loaded;
+    updateCachedPosts(queryClient, (row) =>
+      row._id === loaded._id ? { ...row, upVotes, downVotes, userVote, replyCount, hotKey } : row
+    );
+  }, [loaded, queryClient]);
+
+  const { username, name, image } = post.author ?? {};
+  const warm = post.hotKey ? warmth(post.hotKey, now) : 0;
 
   return (
-    <div className="bg-card border border-border rounded-lg shadow-sm p-4">
-      <div className="flex items-center justify-between gap-0.5 text-sm md:text-base text-muted-foreground pb-3 border-b border-border mb-4">
-        <div className="flex items-center max-w-[80%] min-w-0">
-          {displayHiveName && displayHiveName !== "unknown" ? (
-            <Link
-              href={`/h/${displayHiveName}`}
-              className="underline text-sm underline-offset-2 font-semibold text-foreground hover:text-primary shrink-0"
-            >
-              h/{displayHiveName}
+    <div>
+      <div className="flex items-center gap-2.5 text-[15px]">
+        <UserAvatar user={{ username, name, image }} className="h-10 w-9" />
+        <p className="min-w-0 flex-1 leading-tight">
+          {username ? (
+            <Link href={userPath(username)} className="block truncate font-bold hover:underline">
+              {username}
             </Link>
           ) : (
-            <span className="font-semibold text-foreground shrink-0">
-              h/unknown
-            </span>
+            <span className="block font-bold">Someone who left</span>
           )}
-          <Dot className="shrink-0" />
-          <Link
-            href={`/u/${authorUsername}`}
-            className="truncate hover:text-foreground"
-          >
-            u/{authorUsername}
-          </Link>
-          <Dot className="shrink-0" />
-          <span className="shrink-0 text-xs">
-            {formatTimeToNow(post.createdAt)}
+          <span className="text-sm text-soft">
+            <TimeAgo date={post.createdAt} /> in{" "}
+            <Link href={hivePath(post.hive.name)} className="font-semibold text-ink hover:underline">
+              h/{post.hive.name}
+            </Link>
           </span>
-        </div>
+        </p>
         <PostOptions
-          postId={postId}
-          author={authorId}
-          hiveName={displayHiveName}
+          postId={post._id}
+          href={postPath(post.hive.name, post._id)}
+          author={post.author?._id}
+          onDeleted={onDeleted ?? (() => router.push(hivePath(post.hive.name)))}
         />
       </div>
-
-      <h1 className="text-foreground text-lg md:text-xl font-semibold leading-tight mb-4">
+      <h1 id={titleId} tabIndex={-1} className="mb-4 mt-4 font-pixel text-[30px] leading-[1.1] outline-none [overflow-wrap:anywhere]">
         {post.title}
       </h1>
-
       <EditorOutput content={post.content} />
-
-      <div className="flex items-center justify-between pt-4 border-t border-border">
-        <div className="flex items-center gap-2 text-muted-foreground">
-          <MessageSquare className="w-4 h-4" />
-          <span className="text-sm">
-            {post.replyCount} {post.replyCount === 1 ? "Comment" : "Comments"}
-          </span>
-        </div>
-
-        <PostVoteClient
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 border-y border-border py-1.5 text-[15px]">
+        <PostVote
+          layout="line"
+          postId={post._id}
+          title={post.title}
+          warmth={warm}
           upVotes={post.upVotes}
           downVotes={post.downVotes}
           userVote={post.userVote}
-          postId={postId}
-          session={session}
         />
+        <HeatMeter warmth={warm} />
       </div>
     </div>
   );
