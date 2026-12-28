@@ -46,7 +46,7 @@ Because every post cools at the same rate, their **order never changes just beca
 
 It is updated only when something happens to that post. MongoDB can index it, so "hottest 40 posts in this Hive" stays a quick lookup with millions of posts. The heat shown on screen is `2 ^ (hotKey - now / 2.5 hours)`.
 
-`voteCount` and `replyCount` are stored on the post too. Today the feed asks for every vote of every post separately.
+The vote and reply counts are stored on the post too. The feed used to ask for every vote of every post separately.
 
 ### Replay
 Send the state 24 hours ago plus that day's events. The browser plays them, with hourly snapshots so a time jump never starts from the beginning.
@@ -86,14 +86,18 @@ Each phase ends with something that works and can be merged alone.
 **Checked:** type check, production build, 47 API checks and two real browsers chatting, all on a throwaway local database. A message reached the other person in about 2.5 seconds.
 
 ### Phase 2: the engine
-- [ ] `src/lib/hive/`: heat, ranking, snapshots and replay as plain functions with no React and no database
-- [ ] Unit tests, including "a time jump equals replaying from the start"
-- [ ] `Event` collection; `hotKey`, `voteCount`, `replyCount` and `lastActivityAt` on posts, with indexes
-- [ ] Votes, comments and posts write their event
-- [ ] Script that fills these fields for existing posts, with a dry-run mode
-- [ ] Feed sorts by Hot, New and Top, and pages by cursor so posts are not repeated or skipped
+- [x] `src/lib/hive/`: heat, ranking, snapshots and replay as plain functions with no React and no database
+- [x] Unit tests, including "a time jump equals replaying from the start"
+- [x] `Event` collection; `hotKey`, `upVotes`, `downVotes`, `score` and `replyCount` on posts, with indexes
+- [x] Votes, comments and posts write their event
+- [x] Script that fills these fields for existing posts, with a dry-run mode
+- [x] Feed sorts by Hot, New and Top, and pages by cursor so posts are not repeated or skipped
 
 **Done when:** the feed is correct in all three orders on a database with 3,000 generated posts, and the measured query time is written here.
+
+**Checked:** 3,000 generated posts with 28,879 votes and 8,597 comments, on a local throwaway database. All three orders were right across every page, with nothing repeated or skipped. A page of 10 took about 40 ms (median, including the web server), and about 50 ms after 750 posts. The database read 11 posts to find 10. After votes, switches, 15 simultaneous clicks and replies, the stored numbers matched a rebuild from scratch. The feed makes 1 request per page; it used to make one or more per post.
+
+**When this goes live:** run `npm run stats:rebuild` again. Until then the live site does not update these numbers.
 
 ### Phase 3: list view and new look
 - [ ] New visual identity from the prototype (marigold, ink, crimson, pixel type)
