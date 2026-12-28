@@ -15,7 +15,10 @@ export const metadata: Metadata = {
   description: "A community you can watch being alive.",
 };
 
-export const viewport: Viewport = { themeColor: "#ffc61a" };
+export const viewport: Viewport = {
+  themeColor: "#2b1205",
+  interactiveWidget: "resizes-content", // keeps the reply box above a phone's keyboard
+};
 
 export default function RootLayout({
   children,
@@ -29,11 +32,11 @@ export default function RootLayout({
       <body className={cn(sans.variable, pixel.variable)}>
         <AuthProvider>
           <QueryProvider>
-            <main className="flex flex-col pt-14 min-h-screen">
-              <NavBar />
-              {authModal}
+            <NavBar />
+            <main id="main" tabIndex={-1} className="outline-none">
               {children}
             </main>
+            {authModal}
             <Toaster />
           </QueryProvider>
         </AuthProvider>

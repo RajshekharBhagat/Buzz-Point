@@ -1,86 +1,80 @@
 "use client";
-
-import { Session } from "next-auth";
 import { useState } from "react";
+import { useSession } from "next-auth/react";
+import TextareaAutosize from "react-textarea-autosize";
 import { Button } from "@/components/ui/button";
-import { Loader2, Send } from "lucide-react";
-import { useCreateComment } from "../hooks/useComments";
-import { Input } from "./ui/input";
-import UserAvatar from "./UserAvatar";
+import { useCreateComment } from "@/hooks/useComments";
+import SignInLink from "./SignInLink";
+import { Skeleton } from "./ui/skeleton";
 
 interface CommentFormProps {
   postId: string;
   parentCommentId?: string;
-  session: Session;
-  onSuccess?: () => void;
-  onCancel?: () => void;
-  placeholder?: string;
+  label?: string;
+  autoFocus?: boolean;
+  /** sent or cancelled */
+  onDone?: () => void;
 }
 
-const CommentForm = ({
-  postId,
-  parentCommentId,
-  session,
-  onSuccess,
-  onCancel,
-  placeholder = "What are your thoughts?",
-}: CommentFormProps) => {
+const MAX = 1000;
+
+const CommentForm = ({ postId, parentCommentId, label = "Your reply", autoFocus, onDone }: CommentFormProps) => {
+  const { status } = useSession();
   const [content, setContent] = useState("");
   const { mutate: createComment, isPending } = useCreateComment();
+  const text = content.trim();
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    if (!content.trim()) return;
+  if (status === "loading") return <Skeleton className="h-11 w-full" />;
+  if (status === "unauthenticated") {
+    return (
+      <div className="flex items-center justify-between gap-3">
+        <p>Sign in to reply.</p>
+        <SignInLink>Sign in</SignInLink>
+      </div>
+    );
+  }
 
+  const send = () => {
+    if (!text || isPending) return;
     createComment(
-      {
-        content: content.trim(),
-        postId,
-        parentCommentId,
-      },
+      { content: text, postId, parentCommentId },
       {
         onSuccess: () => {
           setContent("");
-          onSuccess?.();
+          onDone?.();
         },
       }
     );
   };
 
-
   return (
-    <form onSubmit={handleSubmit} className="flex items-center gap-3">
-      {/* User Avatar */}
-      <UserAvatar
-        user={session.user}
-        className="w-8 h-8 flex-shrink-0"
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        send();
+      }}
+      className="flex items-end gap-2"
+    >
+      <TextareaAutosize
+        value={content}
+        onChange={(event) => setContent(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) send();
+          if (event.key === "Escape" && parentCommentId) {
+            event.stopPropagation(); // close only this form, not the post
+            onDone?.();
+          }
+        }}
+        aria-label={label}
+        placeholder={label}
+        autoFocus={autoFocus}
+        maxLength={MAX}
+        maxRows={6}
+        className="min-h-11 min-w-0 flex-1 resize-none rounded-lg border-[1.5px] border-input bg-white px-3 py-2.5 leading-[21px] placeholder:text-soft"
       />
-
-      {/* Input Field */}
-      <div className="flex-1 relative">
-        <Input
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-          placeholder={placeholder}
-          className="pr-12 h-10 text-sm border-border focus:border-primary"
-          disabled={isPending}
-          maxLength={500}
-        />
-
-        {/* Send Button */}
-        <button
-          type="submit"
-          disabled={isPending || !content.trim()}
-          className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-primary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-        >
-          {isPending ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <Send className="w-4 h-4" />
-          )}
-        </button>
-      </div>
+      <Button type="submit" disabled={!text} isLoading={isPending}>
+        Reply
+      </Button>
     </form>
   );
 };

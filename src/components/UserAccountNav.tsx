@@ -1,66 +1,45 @@
-'use client'
-import { User } from "@/models/User.model";
-import React, { FC } from "react";
-import { DropdownMenu, DropdownMenuItem,DropdownMenuContent,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,} from "./ui/dropdown-menu";
-import UserAvatar from "./UserAvatar";
+"use client";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
-
+import { userPath } from "@/lib/paths";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
+import UserAvatar from "./UserAvatar";
 
 interface UserAccountNavProps {
-  user: User;
+  user: { name?: string; username?: string; image?: string };
 }
 
-const UserAccountNav: FC<UserAccountNavProps> = ({ user }) => {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger>
-        <UserAvatar
-          className="size-8"
-          user={{
-            name: user.name,
-            image: user.image,
-          }}
-        />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className="bg-white shadow-md rounded-md" align="end">
-        <div className="flex items-center justify-start gap-2 p-2">
-          <Link href={`/u/${user.username}`} className="flex flex-col">
-            {user.name && <p className="font-medium text-sm">{user.name}</p>}
-            {user.username && (
-              <p className="w-[200px] truncate text-xs text-zinc-700">
-                {user.username}
-              </p>
-            )}
-          </Link>
-        </div>
-        <DropdownMenuSeparator/>
-        <DropdownMenuItem asChild>
-            <Link className="text-sm" href={'/'}>Feed</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-            <Link className="text-sm" href={`/u/${user.username}/saved`}>Saved Posts</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-            <Link className="text-sm" href={'/h/create'}>Create Community</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-            <Link className="text-sm" href={'/settings'}>Settings</Link>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={(event) => {
-            event.preventDefault();
-            signOut({
-                callbackUrl: `${window.location.origin}/sign-in`
-            })
-        }} className="cursor-pointer">
-            Sign out
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-};
+const UserAccountNav = ({ user }: UserAccountNavProps) => (
+  <DropdownMenu modal={false}>
+    <DropdownMenuTrigger className="flex min-h-11 min-w-11 items-center justify-end gap-2.5 rounded-lg font-semibold">
+      <span className="hidden max-w-[180px] truncate sm:block">{user.name}</span>
+      <span className="sr-only sm:hidden">Your account</span>
+      <UserAvatar user={user} className="h-10 w-9" />
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className="w-60">
+      {user.username && (
+        <>
+          <DropdownMenuItem asChild>
+            <Link href={userPath(user.username)}>Your posts</Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href={`${userPath(user.username)}/saved`}>Saved posts</Link>
+          </DropdownMenuItem>
+        </>
+      )}
+      <DropdownMenuItem asChild>
+        <Link href="/h/create">Start a hive</Link>
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem onSelect={() => signOut({ callbackUrl: "/" })}>Sign out</DropdownMenuItem>
+    </DropdownMenuContent>
+  </DropdownMenu>
+);
 
 export default UserAccountNav;

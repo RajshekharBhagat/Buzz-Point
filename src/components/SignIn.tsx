@@ -1,29 +1,42 @@
-import Image from "next/image";
-import React from "react";
 import Link from "next/link";
+import { Suspense } from "react";
+import Bee from "./Bee";
 import UserAuthForm from "./UserAuthForm";
 
-export default function SignIn({ mode = "sign-in" }: { mode?: "sign-in" | "sign-up" }) {
+interface SignInProps {
+  mode?: "sign-in" | "sign-up";
+  titleId?: string;
+}
+
+export default function SignIn({ mode = "sign-in", titleId }: SignInProps) {
   const joining = mode === "sign-up";
   return (
-    <div className="relative z-[999] max-w-md border border-green-300 rounded-lg p-2 bg-white overflow-clip w-full mx-auto">
-      <div className="flex flex-col gap-3 text-center p-2">
-        <div className=" relative aspect-video w-[50%] mx-auto">
-          <Image src={"/assets/BuzzPoint_Logo.png"} alt="Logo" fill className="object-contain bg-center" />
-        </div>
-        <h1 className="font-semibold tracking-tight text-lg">{joining ? "Join BuzzPoint" : "Welcome Back"}</h1>
-        <p className="text-xs max-w-md mx-auto">
-          By continuing, you are setting up your BuzzPoint account, and agree to
-          our User Agreement and Privacy Policy
-        </p>
-        <UserAuthForm />
-        <div className="flex text-xs justify-center gap-5">
-          <p>{joining ? "Already have an account?" : "New to BuzzPoint?"}</p>
-          <Link href={joining ? "/sign-in" : "/sign-up"} className="font-semibold hover:underline text-green-700">
-            {joining ? "Sign In" : "Sign Up"}
-          </Link>
-        </div>
+    <div className="w-full bg-white p-6 sm:p-8">
+      <div aria-hidden className="mb-6 flex items-end gap-3">
+        <Bee edge name="maya" className="w-16" />
+        <Bee edge name="kofi" className="mb-4 w-10" />
+        <Bee edge name="lena" className="w-7" />
       </div>
+      <h1 id={titleId} className="font-pixel text-[34px] leading-none">
+        {joining ? "Join the hive" : "Welcome back"}
+      </h1>
+      <p className="mb-6 mt-3 text-soft">
+        {joining
+          ? "Vote, reply, chat and start hives of your own. Google signs you in, so there is no new password."
+          : "Sign in to vote, reply and chat."}
+      </p>
+      <Suspense>
+        <UserAuthForm />
+      </Suspense>
+      <p className="mt-4 text-[15px]">
+        {joining ? "Already have an account?" : "New to BuzzPoint?"}{" "}
+        <Link
+          href={joining ? "/sign-in" : "/sign-up"}
+          className="inline-flex min-h-11 items-center font-semibold underline decoration-2 underline-offset-4"
+        >
+          {joining ? "Sign in" : "Create an account"}
+        </Link>
+      </p>
     </div>
   );
 }

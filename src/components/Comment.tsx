@@ -1,120 +1,79 @@
 "use client";
-
-import { Session } from "next-auth";
-import { formatTimeToNow } from "@/lib/utils";
-import { Heart, MessageSquare, MoreHorizontal } from "lucide-react";
-import { useState } from "react";
-import UserAvatar from "./UserAvatar";
+import { Heart } from "lucide-react";
 import Link from "next/link";
-import { NestedComment } from "../../types/comment";
 import { useLikeComment } from "@/hooks/useComments";
+import { userPath } from "@/lib/paths";
+import { cn } from "@/lib/utils";
+import { NestedComment } from "../../types/comment";
+import TimeAgo from "./TimeAgo";
+import UserAvatar from "./UserAvatar";
 
 interface CommentProps {
   comment: NestedComment;
-  session: Session | null;
-  depth: number;
+  signedIn: boolean;
+  isReplying: boolean;
   onReply: () => void;
   onToggleReplies: () => void;
   showReplies: boolean;
 }
 
-const Comment = ({
-  comment,
-  session,
-  depth,
-  onReply,
-  onToggleReplies,
-  showReplies,
-}: CommentProps) => {
-  const { mutate: toggleLike, isPending } = useLikeComment();
-  const [isLiked, setIsLiked] = useState(!!comment.userLike);
+const action = "inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold enabled:hover:bg-muted";
 
-  const handleLike = () => {
-    toggleLike(
-      { commentId: comment._id },
-      {
-        onSuccess: (data) => {
-          setIsLiked(data.action === "liked");
-        },
-      }
-    );
-  };
-
-  const indentStyle = depth > 0 ? { marginLeft: `${Math.min(depth * 16, 80) + 8}px` } : {};
+const Comment = ({ comment, signedIn, isReplying, onReply, onToggleReplies, showReplies }: CommentProps) => {
+  const { mutate: like, isPending } = useLikeComment(comment.post);
+  const isLiked = !!comment.userLike;
+  const author = comment.author?.username;
 
   return (
-    <div
-      className="comment bg-card rounded-lg p-3 md:p-4 shadow-sm border border-border hover:shadow-md transition-all duration-200 relative"
-      style={indentStyle}
-    >
-      {/* Comment Header */}
-      <div className="flex items-center gap-2 mb-2">
-        <UserAvatar
-          user={comment.author}
-          className="w-6 h-6 md:w-8 md:h-8 ring-1 ring-border"
-        />
-        <div className="flex items-center gap-1.5 text-xs md:text-sm">
-          <Link
-            href={`/u/${comment.author.username}`}
-            className="font-semibold text-foreground hover:text-primary transition-colors"
-          >
-            u/{comment.author.username}
-          </Link>
-          <span className="text-muted-foreground">•</span>
-          <span className="text-muted-foreground">{formatTimeToNow(new Date(comment.createdAt))}</span>
-        </div>
-      </div>
-
-      {/* Comment Content */}
-      <div className="text-foreground mb-3 leading-relaxed whitespace-pre-wrap text-sm md:text-base">
-        {comment.content}
-      </div>
-
-      {/* Comment Actions */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3 md:gap-4">
-          {/* Like Button */}
-          <button
-            onClick={handleLike}
-            disabled={isPending || !session}
-            className={`flex items-center gap-1 px-2 py-1 rounded-md transition-all duration-200 text-xs md:text-sm ${
-              isLiked
-                ? "text-destructive bg-destructive/5 hover:bg-destructive/10"
-                : "text-muted-foreground hover:text-destructive hover:bg-destructive/5"
-            } ${!session ? "cursor-not-allowed opacity-50" : ""}`}
-          >
-            <Heart className={`w-3 h-3 md:w-4 md:h-4 ${isLiked ? "fill-current" : ""}`} />
-            <span className="font-medium">{comment.likeCount + (isLiked ? 1 : 0)}</span>
-          </button>
-
-          {/* Reply Button */}
-          {session && (
-            <button
-              onClick={onReply}
-              className="flex items-center gap-1 px-2 py-1 text-muted-foreground hover:text-primary hover:bg-primary/5 rounded-md transition-all duration-200 text-xs md:text-sm"
-            >
-              <MessageSquare className="w-3 h-3 md:w-4 md:h-4" />
-              <span className="font-medium">Reply</span>
-            </button>
+    <div className="flex gap-2.5">
+      <UserAvatar user={comment.author} className="mt-0.5 h-9 w-8" />
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-baseline gap-x-2 text-[15px]">
+          {author ? (
+            <Link href={userPath(author)} className="font-bold hover:underline">
+              {author}
+            </Link>
+          ) : (
+            <span className="font-bold">Someone who left</span>
           )}
-
-          {/* Toggle Replies Button */}
-          {comment.replyCount > 0 && (
+          <span className="text-sm text-soft">
+            <TimeAgo date={comment.createdAt} />
+          </span>
+        </p>
+        <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{comment.content}</p>
+        <div className="-ml-2.5 flex flex-wrap">
+          {signedIn ? (
             <button
-              onClick={onToggleReplies}
-              className="flex items-center gap-1 px-2 py-1 text-muted-foreground hover:text-primary hover:bg-primary/5 rounded-md transition-all duration-200 text-xs md:text-sm"
+              type="button"
+              onClick={() => like({ commentId: comment._id, liked: !isLiked })}
+              disabled={isPending}
+              aria-pressed={isLiked}
+              className={cn(action, isLiked && "text-hot")}
             >
-              <span className="font-medium">
-                {showReplies ? "Collapse" : `Show ${comment.replyCount}`}
+              <Heart aria-hidden className={cn("size-4", isLiked && "fill-current")} />
+              <span className="sr-only">Like this reply, </span>
+              {comment.likeCount}
+            </button>
+          ) : (
+            comment.likeCount > 0 && (
+              <span className={cn(action, "text-soft")}>
+                <Heart aria-hidden className="size-4" />
+                {comment.likeCount}
+                <span className="sr-only"> likes</span>
               </span>
+            )
+          )}
+          {signedIn && (
+            <button type="button" onClick={onReply} aria-expanded={isReplying} className={action}>
+              Reply
+            </button>
+          )}
+          {comment.replies.length > 0 && (
+            <button type="button" onClick={onToggleReplies} aria-expanded={showReplies} className={action}>
+              {showReplies ? "Hide" : "Show"} {comment.replyCount} {comment.replyCount === 1 ? "reply" : "replies"}
             </button>
           )}
         </div>
-
-        {/* More Options */}
-        <button className="p-1 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors">
-          <MoreHorizontal className="w-3 h-3 md:w-4 md:h-4" />
-        </button>
       </div>
     </div>
   );

@@ -1,27 +1,32 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import Editor from "@/components/Editor";
-import { Button } from "@/components/ui/button";
-import dbConnect from "@/lib/dbConnect";
-import HiveModel, { Hive } from "@/models/Hives.model";
+import HiveCrumb from "@/components/HiveCrumb";
+import Notice from "@/components/Notice";
+import SignInLink from "@/components/SignInLink";
+import { getAuthSession } from "@/lib/auth";
+import { getHive } from "../getHive";
 
-const page = async({params}:{params: Promise<{name: string}>}) => {
-    const {name:hiveName} = await params;
-    await dbConnect();
-    const hive = await HiveModel.findOne<Hive>({name: hiveName}) as Hive;
-    return (
-        <div className="flex flex-col mt-4 gap-6">
-            <div className="border-b-2 border-emerald-300 pb-2">
-                <div className="flex flex-wrap gap-1.5 items-baseline">
-                    <h3 className="text-gray-900 leading-6 font-semibold text-base">Create Post</h3>
-                    <p className="text-gray-700 truncate text-sm">in b/{hiveName}</p>
-                </div>
-            </div>
-            <Editor hiveId={hive._id.toString()} />
-            <div className="w-full flex justify-end">
-                <Button className="w-full" type="submit" form="hive-post-form">Post</Button>
-            </div>
-        </div>
+export const metadata: Metadata = { title: "New post" };
 
-    );
+const Page = async ({ params }: { params: Promise<{ name: string }> }) => {
+  const [hive, session] = await Promise.all([params.then(({ name }) => getHive(name)), getAuthSession()]);
+  if (!hive) notFound();
+  return (
+    <>
+      <HiveCrumb hiveName={hive.name} />
+      {session?.user ? (
+        <>
+          <h1 className="mb-4 font-pixel text-[34px] leading-none sm:text-[44px]">New post</h1>
+          <Editor hive={{ _id: hive._id, name: hive.name }} />
+        </>
+      ) : (
+        <Notice as="h1" title="Sign in to post" action={<SignInLink>Sign in</SignInLink>}>
+          Posts carry their writer&apos;s name, so you need an account to write one in h/{hive.name}.
+        </Notice>
+      )}
+    </>
+  );
 };
 
-export default page;
+export default Page;

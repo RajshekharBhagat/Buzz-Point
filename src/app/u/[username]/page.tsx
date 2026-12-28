@@ -1,19 +1,11 @@
-import PostFeed from '@/components/PostFeed';
-import React from 'react'
+import { notFound } from "next/navigation";
+import PostFeed from "@/components/PostFeed";
+import { getUser } from "./getUser";
 
-const Page = async ({
-  params,
-}: {
-  params: Promise<{ username: string }>;
-}) => {
-  const { username } = await params;
+const Page = async ({ params }: { params: Promise<{ username: string }> }) => {
+  const user = await getUser((await params).username);
+  if (!user) notFound();
+  return <PostFeed key={user.username} type="user-posts" username={user.username} />;
+};
 
-  return (
-    <div className='relative'>
-      <h1 className='md:text-lg font-semibold mb-5'>{`/u/${username} Posts`}</h1>
-      <PostFeed type='user-posts' username={username} />
-    </div>
-  )
-}
-
-export default Page
+export default Page;

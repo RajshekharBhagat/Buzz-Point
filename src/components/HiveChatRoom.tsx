@@ -1,124 +1,126 @@
 "use client";
-import { useEffect, useState, useRef } from "react";
-import { useHiveChat } from "@/hooks/useHiveLive";
+import { useState } from "react";
 import { useSession } from "next-auth/react";
+import TextareaAutosize from "react-textarea-autosize";
+import { useGetHiveByName } from "@/hooks/use-hive";
+import { useHiveChat } from "@/hooks/useHiveLive";
+import HiveMembers from "./HiveMembers";
+import JoinButton from "./JoinButton";
 import MessageBox from "./MessageBox";
-import { Hive } from "@/models/Hives.model";
-import { SendHorizontalIcon } from "lucide-react";
+import Notice from "./Notice";
+import SealForm from "./SealForm";
+import SignInLink from "./SignInLink";
+import { Button } from "./ui/button";
+import { Skeleton } from "./ui/skeleton";
 
-export default function HiveChatroom({ hive }: { hive: Hive }) {
-  const { data: session, status } = useSession();
+interface HiveChatroomProps {
+  hive: { _id: string; name: string };
+}
+
+export default function HiveChatroom({ hive }: HiveChatroomProps) {
+  const { status } = useSession();
+  const { data: details } = useGetHiveByName(hive.name);
+  const isMember = status === "authenticated" && !!details?.isSubscribed;
+  const { messages, isConnected, isLoading, send, problem } = useHiveChat(hive._id, isMember);
   const [input, setInput] = useState("");
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const { messages, isConnected, isLoading, send, problem } = useHiveChat(
-    hive._id,
-    status === "authenticated"
-  );
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
 
-  useEffect(() => {
-    const textarea = textareaRef.current;
-    if (textarea) {
-      textarea.style.height = "auto";
-      textarea.style.height = Math.min(textarea.scrollHeight, 120) + "px";
-    }
-  }, [input]);
+  if (status === "unauthenticated") {
+    return (
+      <Notice title="Chat is for members" action={<SignInLink>Sign in</SignInLink>}>
+        Sign in and join h/{hive.name} to read along and talk.
+      </Notice>
+    );
+  }
+  if (details && !isMember && status === "authenticated") {
+    return (
+      <Notice
+        title="Join to chat"
+        action={<JoinButton hiveId={hive._id} hiveName={hive.name} variant="default" />}
+      >
+        Members of h/{hive.name} can read along and talk.
+      </Notice>
+    );
+  }
 
   const sendMessage = () => {
     const content = input.trim();
-    if (!content || send.isPending) return;
+    if (!content || !isConnected || send.isPending) return;
     setInput("");
     // give the text back if it could not be sent
     send.mutate(content, { onError: () => setInput((current) => current || content) });
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      sendMessage();
-    }
-  };
-
-  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setInput(e.target.value);
-  };
+  const toggle = (id: string) =>
+    setPicked((now) => {
+      const next = new Set(now);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const clear = () => setPicked(new Set());
 
   return (
-    <div className="flex flex-col h-[85vh]">
-      {/* HEADER */}
-      <div className="flex z-20 items-center justify-between px-6 py-2 bg-white border-b border-gray-200 rounded-t-xl">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-green-500 rounded-full flex items-center justify-center text-white font-semibold">
-            {hive.name.slice(0, 2).toUpperCase()}
-          </div>
-          <div>
-            <h2 className="font-semibold text-gray-900">{hive.name}</h2>
-            <div className="flex items-center gap-2 text-sm text-gray-500">
-              <div
-                className={`w-1.5 h-1.5 rounded-full ${
-                  isConnected ? "bg-green-500" : "bg-red-500"
-                }`}
-              />
-              <span className="text-xs">{isConnected ? "Connected" : isLoading ? "Connecting…" : "Disconnected"}</span>
-            </div>
-          </div>
+    <div
+      onKeyDown={(event) => event.key === "Escape" && picked.size > 0 && clear()}
+      className="flex h-[calc(100dvh-140px)] min-h-[380px] flex-col overflow-hidden rounded-lg bg-white"
+    >
+      <div className="border-b border-border px-4 py-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <h1 className="font-pixel text-[28px] leading-none">Chat</h1>
+          <p className="text-sm text-soft">
+            <HiveMembers hiveName={hive.name} />
+          </p>
         </div>
+        <p className="mt-1.5 text-[15px]">Good talk shouldn&apos;t scroll away. Pick messages and seal them into a post.</p>
       </div>
-
-      {/* SCROLLABLE MESSAGES */}
-      <div className="flex-1 overflow-y-auto min-h-0">
-        <MessageBox messages={messages} userId={session?.user?.id} />
-      </div>
-
-      {/* INPUT BOX */}
-      <div className="bg-white border-t border-gray-200 p-2 rounded-b-xl">
-        <div className="flex items-center gap-3 max-w-4xl mx-auto">
-          <div className="flex-1 relative">
-            <div className="relative bg-gray-50 rounded-2xl border border-gray-200 focus-within:border-green-500 focus-within:bg-white transition-all duration-200 shadow-sm">
-              <textarea
-                ref={textareaRef}
-                className="w-full bg-transparent px-4 py-3 pr-12 resize-none border-0 focus:ring-0 focus:outline-none text-gray-900 placeholder-gray-500 text-sm leading-relaxed max-h-32 min-h-[44px]"
-                value={input}
-                onChange={handleInputChange}
-                onKeyDown={handleKeyDown}
-                placeholder="Type your message..."
-                rows={1}
-                maxLength={1000}
-                disabled={!isConnected}
-              />
-            </div>
-          </div>
-          <button
-            onClick={sendMessage}
-            disabled={!input.trim() || !isConnected}
-            className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 shadow-md ${
-              input.trim() && isConnected
-                ? "bg-green-500 hover:bg-green-600 text-white transform hover:scale-105 active:scale-95"
-                : "bg-gray-300 text-gray-500 cursor-not-allowed"
-            }`}
-            type="button"
-            title={
-              !isConnected
-                ? "Not connected"
-                : input.trim()
-                ? "Send message"
-                : "Type a message"
-            }
+      {isLoading || !details ? (
+        <div className="grid flex-1 content-end gap-3 p-4">
+          <Skeleton className="h-10 w-2/3" />
+          <Skeleton className="h-10 w-1/2" />
+          <Skeleton className="h-10 w-3/5" />
+        </div>
+      ) : messages.length ? (
+        <MessageBox messages={messages} picked={picked} onToggle={toggle} />
+      ) : (
+        <Notice title="Quiet in here" className="flex-1">Say something and you start the conversation.</Notice>
+      )}
+      {!isConnected && !isLoading && details && (
+        <p role="status" className="bg-ink px-4 py-2 text-white">
+          Connection lost. Trying again every few seconds.
+        </p>
+      )}
+      {picked.size > 0 ? (
+        <SealForm hive={hive} messageIds={messages.map((m) => m._id).filter((id) => picked.has(id))} onClear={clear} />
+      ) : (
+        <div className="border-t border-border p-3">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              sendMessage();
+            }}
+            className="flex items-end gap-2"
           >
-            <SendHorizontalIcon />
-          </button>
+            <TextareaAutosize
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+                event.preventDefault();
+                sendMessage();
+              }}
+              aria-label="Your message"
+              placeholder={`Message h/${hive.name}`}
+              maxLength={1000}
+              maxRows={5}
+              className="min-h-11 min-w-0 flex-1 resize-none rounded-lg border-[1.5px] border-input bg-white px-3 py-2.5 leading-[21px] placeholder:text-soft"
+            />
+            <Button type="submit" disabled={!input.trim() || !isConnected}>
+              Send
+            </Button>
+          </form>
+          {problem && <p role="alert" className="mt-2 font-semibold text-destructive">{problem}</p>}
         </div>
-        {problem && (
-          <p role="alert" className="mt-2 text-center text-xs text-red-700">{problem}</p>
-        )}
-        {!isConnected && !isLoading && (
-          <div className="mt-3 text-center">
-            <span className="inline-flex items-center gap-2 px-3 py-1 bg-red-50 text-red-700 text-xs rounded-full">
-              <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
-              Connection lost. Trying to reconnect...
-            </span>
-          </div>
-        )}
-      </div>
+      )}
     </div>
   );
 }

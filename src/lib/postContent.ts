@@ -65,7 +65,7 @@ export const blocksOf = (content: any): Block[] =>
 export function previewOf(content: any) {
   const blocks = blocksOf(content);
   const text = blocks
-    .filter((block) => block.type === "paragraph" || block.type === "header")
+    .filter((block) => ["paragraph", "header", "quote"].includes(block.type))
     .map((block) => plainText(block.data.text))
     .find(Boolean);
   const image = blocks.find((block) => block.type === "image");

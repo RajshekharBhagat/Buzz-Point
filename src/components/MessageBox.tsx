@@ -1,197 +1,141 @@
+"use client";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { ChatMessage } from "../../types/live";
-import React, { useEffect, useRef } from "react";
+import { beeColour } from "./Bee";
+import { Button } from "./ui/button";
 
 interface MessageBoxProps {
   messages: ChatMessage[];
-  userId: string;
+  picked: ReadonlySet<string>;
+  onToggle: (id: string) => void;
 }
 
-const MessageBox = ({ messages, userId }: MessageBoxProps) => {
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+const nameOf = (message: ChatMessage) => message.author?.username || message.author?.name || "member";
+const timeOf = (date: Date) => date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+function dayOf(date: Date) {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (date.toDateString() === new Date().toDateString()) return "Today";
+  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return date.toLocaleDateString([], { month: "long", day: "numeric" });
+}
+
+const NEAR_END = 120;
+
+const MessageBox = ({ messages, picked, onToggle }: MessageBoxProps) => {
+  const box = useRef<HTMLDivElement>(null);
+  const atEnd = useRef(true);
+  const [missed, setMissed] = useState(false);
+  // one stop for the Tab key; the arrow keys move between messages
+  const [current, setCurrent] = useState<string | null>(null);
+  const last = messages.at(-1)?._id;
+  const tabStop = messages.some((message) => message._id === current) ? current : last;
+
+  const toEnd = () => {
+    box.current?.scrollTo({ top: box.current.scrollHeight });
+    setMissed(false);
+  };
+
+  // follow the conversation, unless someone has scrolled up to read
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    if (atEnd.current) toEnd();
+    else setMissed(true);
+  }, [last]);
 
-  const formatTime = (createdAt: string | Date) => {
-    const date = new Date(createdAt);
-    return date.toLocaleTimeString("en-US", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: true,
-    });
+  const move = (event: React.KeyboardEvent, id: string) => {
+    const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const next = messages[messages.findIndex((message) => message._id === id) + step];
+    if (next) document.getElementById(`pick-${next._id}`)?.focus();
   };
 
-  const formatDate = (createdAt: string | Date) => {
-    const date = new Date(createdAt);
-    const today = new Date();
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
-
-    if (date.toDateString() === today.toDateString()) {
-      return "Today";
-    } else if (date.toDateString() === yesterday.toDateString()) {
-      return "Yesterday";
-    } else {
-      return date.toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year:
-          date.getFullYear() !== today.getFullYear() ? "numeric" : undefined,
-      });
-    }
+  // Once something is picked the whole message can be tapped. A press that
+  // selected text is left alone, and scrolling never counts as a click.
+  const tap = (id: string) => {
+    if (picked.size && window.getSelection()?.isCollapsed !== false) onToggle(id);
   };
-
-  const shouldShowDateSeparator = (
-    currentMessage: ChatMessage,
-    previousMessage: ChatMessage | null
-  ) => {
-    if (!previousMessage) return true;
-
-    const currentDate = new Date(currentMessage.createdAt || Date.now());
-    const previousDate = new Date(previousMessage.createdAt || Date.now());
-
-    return currentDate.toDateString() !== previousDate.toDateString();
-  };
-
-  const shouldShowAvatar = (
-    currentMessage: ChatMessage,
-    nextMessage: ChatMessage | null
-  ) => {
-    if (!nextMessage) return true;
-    return currentMessage.user !== nextMessage.user;
-  };
-
-  const getName = (message: ChatMessage) =>
-    message.author?.username || message.author?.name || "member";
-
-  if (messages.length === 0) {
-    return (
-      <div className="flex-1 overflow-y-auto p-6 bg-gray-50">
-        <div className="flex items-center justify-center h-full">
-          <div className="text-center text-gray-500">
-            <div className="w-16 h-16 mx-auto mb-4 bg-gray-200 rounded-full flex items-center justify-center">
-              <svg
-                className="w-8 h-8 text-gray-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-                />
-              </svg>
-            </div>
-            <h3 className="text-lg font-medium text-gray-900 mb-1">
-              No messages yet
-            </h3>
-            <p className="text-gray-500">
-              Start the conversation by sending a message!
-            </p>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
-    <div className="flex-1 overflow-y-auto bg-white">
-      <div className="px-4 py-2">
+    <div className="relative min-h-0 flex-1">
+      <div
+        ref={box}
+        onScroll={({ currentTarget: at }) => {
+          atEnd.current = at.scrollHeight - at.scrollTop - at.clientHeight < NEAR_END;
+          if (atEnd.current) setMissed(false);
+        }}
+        role="group"
+        aria-label="Messages. Pick some with the space bar to seal them into a post."
+        className="h-full overflow-y-auto overscroll-contain px-1.5 py-3 sm:px-3"
+      >
         {messages.map((message, i) => {
-          const isOwnMessage = userId === message.user;
-          const previousMessage = i > 0 ? messages[i - 1] : null;
-          const nextMessage = i < messages.length - 1 ? messages[i + 1] : null;
-          const showDateSeparator = shouldShowDateSeparator(
-            message,
-            previousMessage
-          );
-          const showAvatar = shouldShowAvatar(message, nextMessage);
-          const isConsecutive =
-            previousMessage &&
-            previousMessage.user === message.user;
-
+          const date = new Date(message.createdAt);
+          const before = messages[i - 1];
+          const isNewDay = !before || new Date(before.createdAt).toDateString() !== date.toDateString();
+          const isSamePerson = !isNewDay && before?.user === message.user;
+          const isPicked = picked.has(message._id);
           return (
-            <React.Fragment key={message._id}>
-              {showDateSeparator && (
-                <div className="flex justify-center my-4">
-                  <div className="bg-white px-3 py-1 rounded-full text-xs font-medium text-gray-500 shadow-sm border">
-                    {formatDate(message.createdAt)}
-                  </div>
-                </div>
-              )}
+            <Fragment key={message._id}>
+              {isNewDay && <p className="px-3 py-3 text-center text-sm font-bold">{dayOf(date)}</p>}
               <div
+                onClick={() => tap(message._id)}
                 className={cn(
-                  "flex items-end gap-2 mb-1",
-                  isOwnMessage ? "justify-end" : "justify-start",
-                  isConsecutive && !showDateSeparator ? "mt-1" : "mt-4"
+                  "group flex rounded-lg pr-3",
+                  isPicked ? "bg-tint" : "hover:bg-[#fffaf0]",
+                  picked.size > 0 && "cursor-pointer",
+                  !isSamePerson && i > 0 && "mt-1.5"
                 )}
               >
-                {!isOwnMessage && (
-                  <div
-                    className={cn(
-                      "w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white text-xs font-semibold flex-shrink-0",
-                      showAvatar ? "opacity-100" : "opacity-0"
-                    )}
-                  >
-                    {showAvatar && getName(message).slice(0, 2).toUpperCase()}
-                  </div>
-                )}
-
-                <div
-                  className={cn(
-                    "relative max-w-xs sm:max-w-md lg:max-w-lg xl:max-w-xl",
-                    isOwnMessage ? "order-1" : "order-2"
-                  )}
+                <label
+                  onClick={(event) => event.stopPropagation()}
+                  className="relative grid size-11 shrink-0 cursor-pointer place-items-center self-start rounded-lg has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-ink"
                 >
-                  {!isOwnMessage && (!isConsecutive || showDateSeparator) && (
-                    <p className="mb-1 px-1 text-xs font-medium text-gray-600">
-                      {getName(message)}
+                  <input
+                    id={`pick-${message._id}`}
+                    type="checkbox"
+                    className="sr-only"
+                    checked={isPicked}
+                    tabIndex={message._id === tabStop ? 0 : -1}
+                    onFocus={() => setCurrent(message._id)}
+                    onKeyDown={(event) => move(event, message._id)}
+                    onChange={() => onToggle(message._id)}
+                    aria-label={`${nameOf(message)}: ${message.content}`}
+                  />
+                  <svg viewBox="0 0 22 24" aria-hidden className="h-[22px] w-5">
+                    <polygon
+                      points="11,1.5 20.5,6.8 20.5,17.2 11,22.5 1.5,17.2 1.5,6.8"
+                      fill={isPicked ? "hsl(var(--wax))" : "#fff"}
+                      strokeWidth={2.5}
+                      className={isPicked ? "stroke-ink" : "stroke-input group-hover:stroke-ink"}
+                    />
+                    {isPicked && <path d="m6.5 12 3.2 3.4 6-6.6" fill="none" stroke="hsl(var(--ink))" strokeWidth={2.8} />}
+                  </svg>
+                </label>
+                <div className="min-w-0 flex-1 py-[9px]">
+                  {!isSamePerson && (
+                    <p className="flex items-baseline gap-2 leading-tight">
+                      <span className="font-bold" style={{ color: beeColour(nameOf(message)) }}>
+                        {nameOf(message)}
+                      </span>
+                      <time dateTime={message.createdAt} className="text-sm text-soft">
+                        {timeOf(date)}
+                      </time>
                     </p>
                   )}
-                  <div
-                    className={cn(
-                      "px-4 py-2 rounded-2xl shadow-sm relative",
-                      isOwnMessage
-                        ? "bg-green-500 text-white rounded-br-md"
-                        : "bg-white text-gray-900 border border-gray-200 rounded-bl-md"
-                    )}
-                  >
-                    <p className="text-sm leading-relaxed break-words">
-                      {message.content}
-                    </p>
-                  </div>
-                  <div
-                    className={cn(
-                      "flex items-center gap-1 mt-1 text-xs text-gray-500",
-                      isOwnMessage ? "justify-end" : "justify-start"
-                    )}
-                  >
-                    <span>{formatTime(message.createdAt)}</span>
-                    {isOwnMessage && (
-                      <svg
-                        className="w-4 h-4 text-green-500"
-                        fill="currentColor"
-                        viewBox="0 0 20 20"
-                      >
-                        <path
-                          fillRule="evenodd"
-                          d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                          clipRule="evenodd"
-                        />
-                      </svg>
-                    )}
-                  </div>
+                  <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{message.content}</p>
                 </div>
-                {isOwnMessage && <div className="w-8" />}
               </div>
-            </React.Fragment>
+            </Fragment>
           );
         })}
-        <div ref={messagesEndRef} />
       </div>
+      {missed && (
+        <Button variant="secondary" onClick={toEnd} className="absolute bottom-3 left-1/2 -translate-x-1/2">
+          New messages
+        </Button>
+      )}
     </div>
   );
 };
