@@ -1,9 +1,9 @@
 import { cn } from "@/lib/utils";
-import { Message } from "@/models/Message.model";
+import type { ChatMessage } from "../../types/live";
 import React, { useEffect, useRef } from "react";
 
 interface MessageBoxProps {
-  messages: Message[];
+  messages: ChatMessage[];
   userId: string;
 }
 
@@ -43,8 +43,8 @@ const MessageBox = ({ messages, userId }: MessageBoxProps) => {
   };
 
   const shouldShowDateSeparator = (
-    currentMessage: Message,
-    previousMessage: Message | null
+    currentMessage: ChatMessage,
+    previousMessage: ChatMessage | null
   ) => {
     if (!previousMessage) return true;
 
@@ -55,16 +55,15 @@ const MessageBox = ({ messages, userId }: MessageBoxProps) => {
   };
 
   const shouldShowAvatar = (
-    currentMessage: Message,
-    nextMessage: Message | null
+    currentMessage: ChatMessage,
+    nextMessage: ChatMessage | null
   ) => {
     if (!nextMessage) return true;
-    return currentMessage.user.toString() !== nextMessage.user.toString();
+    return currentMessage.user !== nextMessage.user;
   };
 
-  const getInitials = (userId: string) => {
-    return userId.slice(0, 2).toUpperCase();
-  };
+  const getName = (message: ChatMessage) =>
+    message.author?.username || message.author?.name || "member";
 
   if (messages.length === 0) {
     return (
@@ -102,7 +101,7 @@ const MessageBox = ({ messages, userId }: MessageBoxProps) => {
     <div className="flex-1 overflow-y-auto bg-white">
       <div className="px-4 py-2">
         {messages.map((message, i) => {
-          const isOwnMessage = userId === message.user.toString();
+          const isOwnMessage = userId === message.user;
           const previousMessage = i > 0 ? messages[i - 1] : null;
           const nextMessage = i < messages.length - 1 ? messages[i + 1] : null;
           const showDateSeparator = shouldShowDateSeparator(
@@ -112,10 +111,10 @@ const MessageBox = ({ messages, userId }: MessageBoxProps) => {
           const showAvatar = shouldShowAvatar(message, nextMessage);
           const isConsecutive =
             previousMessage &&
-            previousMessage.user.toString() === message.user.toString();
+            previousMessage.user === message.user;
 
           return (
-            <React.Fragment key={i}>
+            <React.Fragment key={message._id}>
               {showDateSeparator && (
                 <div className="flex justify-center my-4">
                   <div className="bg-white px-3 py-1 rounded-full text-xs font-medium text-gray-500 shadow-sm border">
@@ -137,7 +136,7 @@ const MessageBox = ({ messages, userId }: MessageBoxProps) => {
                       showAvatar ? "opacity-100" : "opacity-0"
                     )}
                   >
-                    {showAvatar && getInitials(message.user.toString())}
+                    {showAvatar && getName(message).slice(0, 2).toUpperCase()}
                   </div>
                 )}
 
@@ -147,6 +146,11 @@ const MessageBox = ({ messages, userId }: MessageBoxProps) => {
                     isOwnMessage ? "order-1" : "order-2"
                   )}
                 >
+                  {!isOwnMessage && (!isConsecutive || showDateSeparator) && (
+                    <p className="mb-1 px-1 text-xs font-medium text-gray-600">
+                      {getName(message)}
+                    </p>
+                  )}
                   <div
                     className={cn(
                       "px-4 py-2 rounded-2xl shadow-sm relative",

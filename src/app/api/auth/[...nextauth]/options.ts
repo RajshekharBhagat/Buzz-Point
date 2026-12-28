@@ -1,4 +1,5 @@
 import dbConnect from "@/lib/dbConnect";
+import { createUsername } from "@/lib/username";
 import UserModel from "@/models/User.model";
 import { MongoDBAdapter } from "@auth/mongodb-adapter";
 import { NextAuthOptions } from "next-auth";
@@ -6,7 +7,6 @@ import GoogleProvider from 'next-auth/providers/google'
 import clientPromise from "@/lib/mongoDB_Client";
 import CredentialsProvider  from "next-auth/providers/credentials";
 import bcrypt from 'bcrypt'
-import jwt from 'jsonwebtoken';
 
 export const authOptions : NextAuthOptions = {
     adapter:MongoDBAdapter(clientPromise),
@@ -55,25 +55,17 @@ export const authOptions : NextAuthOptions = {
     },
     callbacks: {
         async jwt({token,user}) {
-            await dbConnect();
-            if(user && user.name && user.email && user.image) {
+            // user is only set at the moment of signing in
+            if(user?.email) {
+                await dbConnect();
                 token.id = user.id;
-                token.name = user.name;
+                token.name = user.name ?? "";
                 token.email = user.email;
-                token.picture = user.image;
+                token.picture = user.image ?? undefined;
                 const dbUser = await UserModel.findOne({ email: user.email });
                 if (dbUser) {
                     if(!dbUser.username) {
-                        
-                        const emailPrefix = user.email?.split("@")[0];
-                        let username = emailPrefix;
-                        let counter = 1;
-                        
-                        while (await UserModel.findOne({ username })) {
-                            username = `${emailPrefix}${counter++}`;
-                        }
-                        
-                        dbUser.username = username;
+                        dbUser.username = await createUsername(dbUser.name);
                         await dbUser.save();
                     }
                     token.username = dbUser.username;
@@ -88,7 +80,6 @@ export const authOptions : NextAuthOptions = {
                 session.user.name = token.name;
                 session.user.image = token.picture;
                 session.user.username = token.username;
-                session.accessToken = jwt.sign({id: token.id, email: token.email},process.env.NEXTAUTH_SECRET!)
             }
             return session
         }

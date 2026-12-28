@@ -1,44 +1,19 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
-import { initSocket } from "@/lib/socket";
+import { useHiveChat } from "@/hooks/useHiveLive";
 import { useSession } from "next-auth/react";
-import { Message } from "@/models/Message.model";
-import { Socket } from "socket.io-client";
 import MessageBox from "./MessageBox";
 import { Hive } from "@/models/Hives.model";
 import { SendHorizontalIcon } from "lucide-react";
 
 export default function HiveChatroom({ hive }: { hive: Hive }) {
-  const { data: session } = useSession();
-  const [messages, setMessages] = useState<Message[]>([]);
+  const { data: session, status } = useSession();
   const [input, setInput] = useState("");
-  const socketRef = useRef<Socket | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-  const hiveId = hive._id;
-
-  useEffect(() => {
-    if (!session?.accessToken) return;
-    const socket = initSocket(session.accessToken);
-    socketRef.current = socket;
-
-    socket.emit("join-chatroom", hiveId);
-
-    socket.on("chatroom:history", (history) => {
-      setMessages(history);
-    });
-
-    socket.on("chatroom:message", (message) => {
-      setMessages((prev) => [...prev, message]);
-    });
-
-    return () => {
-      socket.off("chatroom:history");
-      socket.off("chatroom:message");
-      socket.emit("leave-chatroom", hiveId);
-      socket.disconnect();
-    };
-  }, [hiveId, session?.accessToken]);
+  const { messages, isConnected, isLoading, send, problem } = useHiveChat(
+    hive._id,
+    status === "authenticated"
+  );
 
   useEffect(() => {
     const textarea = textareaRef.current;
@@ -49,9 +24,11 @@ export default function HiveChatroom({ hive }: { hive: Hive }) {
   }, [input]);
 
   const sendMessage = () => {
-    if (!input.trim() || !socketRef.current) return;
-    socketRef.current.emit("chatroom:message", { hiveId, content: input });
+    const content = input.trim();
+    if (!content || send.isPending) return;
     setInput("");
+    // give the text back if it could not be sent
+    send.mutate(content, { onError: () => setInput((current) => current || content) });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -64,8 +41,6 @@ export default function HiveChatroom({ hive }: { hive: Hive }) {
   const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setInput(e.target.value);
   };
-
-  const isConnected = socketRef.current?.connected ?? false;
 
   return (
     <div className="flex flex-col h-[85vh]">
@@ -83,7 +58,7 @@ export default function HiveChatroom({ hive }: { hive: Hive }) {
                   isConnected ? "bg-green-500" : "bg-red-500"
                 }`}
               />
-              <span className="text-xs">{isConnected ? "Connected" : "Disconnected"}</span>
+              <span className="text-xs">{isConnected ? "Connected" : isLoading ? "Connecting…" : "Disconnected"}</span>
             </div>
           </div>
         </div>
@@ -107,6 +82,7 @@ export default function HiveChatroom({ hive }: { hive: Hive }) {
                 onKeyDown={handleKeyDown}
                 placeholder="Type your message..."
                 rows={1}
+                maxLength={1000}
                 disabled={!isConnected}
               />
             </div>
@@ -131,7 +107,10 @@ export default function HiveChatroom({ hive }: { hive: Hive }) {
             <SendHorizontalIcon />
           </button>
         </div>
-        {!isConnected && (
+        {problem && (
+          <p role="alert" className="mt-2 text-center text-xs text-red-700">{problem}</p>
+        )}
+        {!isConnected && !isLoading && (
           <div className="mt-3 text-center">
             <span className="inline-flex items-center gap-2 px-3 py-1 bg-red-50 text-red-700 text-xs rounded-full">
               <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
