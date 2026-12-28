@@ -43,13 +43,15 @@ export default {
   			border: 'hsl(var(--border))',
   			input: 'hsl(var(--input))',
   			ring: 'hsl(var(--ring))',
-  			chart: {
-  				'1': 'hsl(var(--chart-1))',
-  				'2': 'hsl(var(--chart-2))',
-  				'3': 'hsl(var(--chart-3))',
-  				'4': 'hsl(var(--chart-4))',
-  				'5': 'hsl(var(--chart-5))'
-  			}
+  			wax: 'hsl(var(--wax) / <alpha-value>)',
+  			ink: 'hsl(var(--ink) / <alpha-value>)',
+  			soft: 'hsl(var(--soft) / <alpha-value>)',
+  			hot: 'hsl(var(--hot) / <alpha-value>)',
+  			tint: 'hsl(var(--tint) / <alpha-value>)'
+  		},
+  		fontFamily: {
+  			sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
+  			pixel: ['var(--font-pixel)', 'sans-serif']
   		},
   		borderRadius: {
   			lg: 'var(--radius)',
