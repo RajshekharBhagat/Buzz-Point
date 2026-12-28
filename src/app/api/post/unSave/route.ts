@@ -1,5 +1,6 @@
 import { getAuthSession } from "@/lib/auth";
 import dbConnect from "@/lib/dbConnect";
+import { isId } from "@/lib/validators/id";
 import PostModel from "@/models/Post.model";
 import SavedPostModel from "@/models/SavedPost.model";
 
@@ -17,7 +18,7 @@ export async function DELETE(req: Request) {
         }
         const url = new URL(req.url);
         const postId = url.searchParams.get('postId');
-        if(!postId) {
+        if(!isId(postId)) {
             return new Response(
                JSON.stringify({
                   success: false,

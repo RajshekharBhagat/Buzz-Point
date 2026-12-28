@@ -1,16 +1,17 @@
 import { z } from "zod";
+import { objectId } from "./id";
 
 export const PostValidator = z.object({
   title: z
     .string()
-    .min(3, { message: "Title must be longer than 3 characters" })
-    .max(128, { message: "Title must be at least 128 characters" }),
-  hiveId: z.string(),
+    .min(3, { message: "Title must be at least 3 characters" })
+    .max(128, { message: "Title must be at most 128 characters" }),
+  hiveId: objectId,
   content: z.any(),
 });
 
 export const PostVoteValidator = z.object({
-  postId: z.string(),
+  postId: objectId,
   voteType: z.enum(['upVote','downVote']),
 });
 

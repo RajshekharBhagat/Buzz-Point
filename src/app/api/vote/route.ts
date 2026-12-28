@@ -1,6 +1,8 @@
 import { getAuthSession } from "@/lib/auth";
 import dbConnect from "@/lib/dbConnect";
+import { isId } from "@/lib/validators/id";
 import { PostVoteValidator } from "@/lib/validators/post";
+import PostModel from "@/models/Post.model";
 import VoteModel, { Vote } from "@/models/Vote.model";
 import { z } from "zod";
 
@@ -19,6 +21,15 @@ export async function PATCH(req: Request) {
          const body = await req.json();
          const {postId,voteType} = PostVoteValidator.parse(body);
          await dbConnect();
+         if(!(await PostModel.exists({_id: postId}))) {
+            return new Response(
+               JSON.stringify({
+                  success: false,
+                  message: "Post not found.",
+               }),
+               { status: 404 }
+            );
+         }
         const existingVote = await VoteModel.findOne<Vote>({post: postId, user: session.user.id});
         if(existingVote) {
             if(existingVote.type === voteType) {
@@ -57,6 +68,16 @@ export async function PATCH(req: Request) {
             );
         }
     } catch (error) {
+        // The same person voted twice at the same moment: the first vote counts.
+        if((error as { code?: number }).code === 11000) {
+            return new Response(
+               JSON.stringify({
+                  success: true,
+                  message: "Vote already counted.",
+               }),
+               { status: 200 }
+            );
+        }
         console.error('There is an Error updating vote: ',error);
         if(error instanceof z.ZodError) {
             return new Response(
@@ -81,7 +102,7 @@ export async function GET(req: Request) {
     try {
         const url = new URL(req.url);
         const postId = url.searchParams.get('postId');
-        if(!postId) {
+        if(!isId(postId)) {
             return new Response(
                JSON.stringify({
                   success: false,
@@ -90,6 +111,7 @@ export async function GET(req: Request) {
                { status: 400 }
             );
         }
+        await dbConnect();
         const votes = await VoteModel.find<Vote>({post: postId});
         return new Response(
            JSON.stringify({

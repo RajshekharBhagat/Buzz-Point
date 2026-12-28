@@ -1,52 +1,20 @@
-import axios from "axios";
+import { getAuthSession } from "@/lib/auth";
+import { getLinkPreview } from "@/lib/linkPreview";
 
+// The editor's link tool expects { success: 1 | 0, meta }.
 export async function GET(req: Request) {
-    try {
-      const url = new URL(req.url);
-      const href = url.searchParams.get('url');
-      if(!href) {
-          return new Response(
-             JSON.stringify({
-                success: 0,
-                message: 'No Url provided.'
-             }),
-             { status: 400 }
-          );
-      }
-  
-      const res = await axios.get(href,{
-         headers: {
-            'User-Agent' : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/110.0.0.0 Safari/537.36",
-         }
-      });
-      const titleMatch = res.data.match(/<title>(.*?)<\/title>/);
-      const title = titleMatch ? titleMatch[1] : '';
-  
-      const descriptionMatch = res.data.match(/<meta name="description" content="(.*?)"/);
-      const description = descriptionMatch ? descriptionMatch[1] : '';
-  
-      const imageMatch = res.data.match(/<meta property="og:image" content="(.*?)"/);
-      const imageUrl = imageMatch ? imageMatch[1] : '';
-      return new Response(
-         JSON.stringify({
-            success: 1,
-            meta: {
-              title,
-              description,
-              image: {
-                  url: imageUrl,
-              }
-            }
-         }),
-      );
-    } catch (error) {
-         console.error('Error fetching metadata: ',error);
-         return new Response(
-            JSON.stringify({
-               success: 0,
-               message: "Failed to fetch metadata",
-            }),
-            { status: 500 }
-         );
-    }
+  const session = await getAuthSession();
+  if (!session?.user) {
+    return Response.json({ success: 0, message: "Unauthorized Request" }, { status: 401 });
+  }
+  const href = new URL(req.url).searchParams.get("url");
+  if (!href) {
+    return Response.json({ success: 0, message: "No Url provided." }, { status: 400 });
+  }
+  try {
+    return Response.json({ success: 1, meta: await getLinkPreview(href) });
+  } catch (error) {
+    console.error("Failed to fetch link preview: ", error instanceof Error ? error.message : error);
+    return Response.json({ success: 0, message: "Failed to fetch metadata" }, { status: 422 });
+  }
 }

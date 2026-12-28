@@ -1,5 +1,6 @@
 import { getAuthSession } from "@/lib/auth";
 import dbConnect from "@/lib/dbConnect";
+import { isId } from "@/lib/validators/id";
 import SubscriptionModel from "@/models/Subscription.model";
 import { ZodError } from "zod";
 
@@ -16,7 +17,7 @@ export async function POST(req: Request) {
       );
     }
     const {hiveId} = await req.json();
-    if(!hiveId) {
+    if(!isId(hiveId)) {
       return new Response(
          JSON.stringify({
             success: false,

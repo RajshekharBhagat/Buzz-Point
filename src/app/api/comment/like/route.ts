@@ -1,5 +1,6 @@
 import { getAuthSession } from "@/lib/auth";
 import dbConnect from "@/lib/dbConnect";
+import { isId } from "@/lib/validators/id";
 import CommentLikeModel from "@/models/CommentLike.model";
 
 export async function POST(req: Request) {
@@ -14,6 +15,12 @@ export async function POST(req: Request) {
       }
   
       const { commentId } = await req.json();
+      if (!isId(commentId)) {
+        return Response.json({
+          success: false,
+          message: "Comment ID is required"
+        }, { status: 422 });
+      }
   
       const existingLike = await CommentLikeModel.findOne({
         user: session.user.id,
