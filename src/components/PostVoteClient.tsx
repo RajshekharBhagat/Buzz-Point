@@ -1,135 +1,57 @@
 "use client";
+import { useVote } from "@/hooks/useVotes";
 import { useCustomToast } from "@/hooks/use-custom-toast";
 import { cn } from "@/lib/utils";
-import { PostVoteRequestType } from "@/lib/validators/post";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
 import { ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
-import { FC, useEffect, useState } from "react";
 import { Session } from "next-auth";
+import type { VoteState, VoteType } from "../../types/vote";
 
-type VoteType = "upVote" | "downVote" | null;
-
-interface PostVoteClientProps {
+interface PostVoteClientProps extends VoteState {
   postId: string;
-  upVoteCount: number;
-  downVoteCount: number;
-  userVote: VoteType;
   session?: Session | null;
-  onVoteUpdate?: (voteState: {
-    upVoteCount: number;
-    downVoteCount: number;
-    userVote: VoteType;
-  }) => void;
 }
 
-const PostVoteClient: FC<PostVoteClientProps> = ({
-  postId,
-  userVote,
-  downVoteCount,
-  upVoteCount,
-  session,
-  onVoteUpdate,
-}) => {
+const PostVoteClient = ({ postId, session, ...initial }: PostVoteClientProps) => {
   const { loginToast } = useCustomToast();
-  const [upVote, setUpVote] = useState(upVoteCount);
-  const [downVote, setDownVote] = useState(downVoteCount);
-  const [userVoteType, setUserVoteType] = useState(userVote);
-  const queryClient = useQueryClient();
+  const { votes, vote, isPending } = useVote(postId, initial);
 
-  useEffect(() => {
-    setUpVote(upVoteCount);
-    setDownVote(downVoteCount);
-    setUserVoteType(userVote);
-  }, [userVote, downVoteCount, upVoteCount]);
-
-  const { mutate: vote, isPending } = useMutation({
-    mutationFn: async (voteType: VoteType) => {
-      if (!voteType) return;
-
-      const payload: PostVoteRequestType = {
-        postId,
-        voteType,
-      };
-
-      const { data } = await axios.patch("/api/vote", payload);
-      return { voteType, data };
-    },
-    onMutate: async (voteType: VoteType) => {
-      const previousState = {
-        upVote,
-        downVote,
-        userVoteType,
-      };
-      if (userVoteType === voteType) {
-        if (voteType === "upVote") {
-          setUpVote((prev) => prev - 1);
-        } else if (voteType === "downVote") {
-          setDownVote((prev) => prev - 1);
-        }
-        setUserVoteType(null);
-      } else {
-        if (voteType === "upVote") {
-          setUpVote((prev) => prev + 1);
-          if (userVoteType === "downVote") {
-            setDownVote((prev) => prev - 1);
-          }
-        } else if (voteType === "downVote") {
-          setDownVote((prev) => prev + 1);
-          if (userVoteType === "upVote") {
-            setUpVote((prev) => prev - 1);
-          }
-        }
-        setUserVoteType(voteType);
-      }
-      return { previousState };
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["post-votes", postId],
-      });
-    },
-    onError: (error, voteType, context) => {
-      if (context?.previousState) {
-        setUpVote(context.previousState.upVote);
-        setDownVote(context.previousState.downVote);
-        setUserVoteType(context.previousState.userVoteType);
-      }
-      console.error("Vote error:", error);
-    },
-  });
-
-  const handleVote = (voteType: VoteType) => {
+  const handleVote = (type: VoteType) => {
     if (!session) {
       loginToast();
       return;
     }
-    vote(voteType);
+    vote(type);
   };
 
   return (
     <div className="flex items-center gap-3">
       <button
+        type="button"
         onClick={() => handleVote("upVote")}
         disabled={isPending}
+        aria-label={`Upvote, ${votes.upVotes}`}
+        aria-pressed={votes.userVote === "upVote"}
         className={cn(
           "flex items-center gap-1 text-xs",
-          userVoteType === "upVote" ? "text-primary" : "text-muted-foreground"
+          votes.userVote === "upVote" ? "text-primary" : "text-muted-foreground"
         )}
       >
         <ThumbsUpIcon className="size-6 md:size-5" />
-        {upVote}
+        {votes.upVotes}
       </button>
       <button
+        type="button"
         onClick={() => handleVote("downVote")}
         disabled={isPending}
+        aria-label={`Downvote, ${votes.downVotes}`}
+        aria-pressed={votes.userVote === "downVote"}
         className={cn(
           "flex items-center gap-1 text-xs",
-          userVoteType === "downVote" ? "text-destructive" : "text-muted-foreground"
+          votes.userVote === "downVote" ? "text-destructive" : "text-muted-foreground"
         )}
       >
         <ThumbsDownIcon className="size-6 md:size-5" />
-        {downVote}
+        {votes.downVotes}
       </button>
     </div>
   );

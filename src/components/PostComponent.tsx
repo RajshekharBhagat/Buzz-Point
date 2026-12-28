@@ -2,66 +2,22 @@
 import { formatTimeToNow } from "@/lib/utils";
 import { ApiPost } from "@/models/Post.model";
 import { Dot, MessageSquare } from "lucide-react";
-import React, { useEffect, useState, useCallback } from "react";
+import React from "react";
 import EditorOutput from "./EditorOutput";
 import PostVoteClient from "./PostVoteClient";
 import Link from "next/link";
 import PostOptions from "./PostOptions";
 import CommentDrawer from "./CommentDrawer";
 import { useSession } from "next-auth/react";
-import { useGetVotesByPostId } from "@/hooks/useVotes";
 
 interface PostComponentProps {
   hiveName: string;
-  post: ApiPost & { commentCount?: number };
-  commentAmt: number;
+  post: ApiPost;
 }
 
-interface VoteData {
-  upVoteCount: number;
-  downVoteCount: number;
-  userVote: "upVote" | "downVote" | null;
-}
-
-const PostComponent = ({ post, hiveName, commentAmt }: PostComponentProps) => {
-  const actualCommentCount = post.commentCount ?? commentAmt;
+const PostComponent = ({ post, hiveName }: PostComponentProps) => {
   const { data: session } = useSession();
   const postId = post._id.toString();
-  const [voteState, setVoteState] = useState<VoteData>({
-    upVoteCount: 0,
-    downVoteCount: 0,
-    userVote: null,
-  });
-  
-  const {data: votesData, isLoading: votesLoading} = useGetVotesByPostId(postId);
-
-  useEffect(() => {
-    if (votesData) {
-      const upVotes = votesData.filter((vote) => vote.type === "upVote").length;
-      const downVotes = votesData.filter(
-        (vote) => vote.type === "downVote"
-      ).length;
-
-      let userVote: "upVote" | "downVote" | null = null;
-
-      if (session?.user.id) {
-        const userVoteData = votesData.find(
-          (vote) => vote.user === session.user.id
-        );
-        userVote = userVoteData?.type ?? null;
-      }
-
-      setVoteState({
-        upVoteCount: upVotes,
-        downVoteCount: downVotes,
-        userVote,
-      });
-    }
-  }, [votesData, session?.user.id]);
-
-  const updateVoteState = useCallback((newVoteState: Partial<VoteData>) => {
-    setVoteState((prev) => ({ ...prev, ...newVoteState }));
-  }, []);
 
   const displayHiveName = hiveName || post.hive?.name || "unknown";
   const authorUsername = post.author?.username || "unknown";
@@ -114,28 +70,21 @@ const PostComponent = ({ post, hiveName, commentAmt }: PostComponentProps) => {
         <CommentDrawer
           postId={postId}
           session={session}
-          commentCount={actualCommentCount}
+          commentCount={post.replyCount}
         >
           <button className="flex items-center text-xs gap-1 text-muted-foreground hover:text-foreground transition-colors">
             <MessageSquare className="size-6 md:size-5" />
-            <span>{actualCommentCount}</span>
+            <span>{post.replyCount}</span>
           </button>
         </CommentDrawer>
 
-        {votesLoading ? (
-          <div className="flex items-center gap-2">
-            <div className="w-16 h-8 bg-gray-200 animate-pulse rounded"></div>
-          </div>
-        ) : (
-          <PostVoteClient
-            downVoteCount={voteState.downVoteCount}
-            upVoteCount={voteState.upVoteCount}
-            userVote={voteState.userVote}
-            postId={postId}
-            session={session}
-            onVoteUpdate={updateVoteState}
-          />
-        )}
+        <PostVoteClient
+          upVotes={post.upVotes}
+          downVotes={post.downVotes}
+          userVote={post.userVote}
+          postId={postId}
+          session={session}
+        />
       </div>
     </div>
   );

@@ -1,72 +1,63 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { InfiniteData, QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { ApiResponse } from "../../types/ApiResponse";
 import { useToast } from "./use-toast";
 import { INFINITE_SCROLLING_PAGINATION_RESULTS } from "@/config";
 import { ApiPost } from "@/models/Post.model";
-import { Session } from "inspector/promises";
+import type { Sort } from "@/lib/hive/sorts";
 
+
+type PostPage = { posts: ApiPost[]; nextCursor: string | null };
+
+/** Applies a change to every loaded feed. Return null to take the post out. */
+export function updateCachedPosts(
+  queryClient: QueryClient,
+  change: (post: ApiPost) => ApiPost | null,
+  queryKey: string[] = ["infinite-posts"]
+) {
+  queryClient.setQueriesData<InfiniteData<PostPage>>({ queryKey }, (old) =>
+    old && {
+      ...old,
+      pages: old.pages.map((page) => ({
+        ...page,
+        posts: page.posts.map(change).filter((post): post is ApiPost => post !== null),
+      })),
+    }
+  );
+}
 
 interface UseInfinitePostsProps {
   type?: "feed" | "hive" | "user-posts" | "saved";
   hiveName?: string;
   username?: string;
-  fields?: string;
+  sort?: Sort;
 }
 export const useInfinitePosts = ({
   type = "feed",
   hiveName,
   username,
-  fields = "hive,author,comments",
+  sort = "hot",
 }: UseInfinitePostsProps) => {
-  const getQueryKey = () => {
-    const baseKey = ["infinite-posts"];
-    switch (type) {
-      case "hive":
-        return [...baseKey, "hive", hiveName];
-      case "saved":
-        return [...baseKey, "saved"];
-      case "user-posts":
-        return [...baseKey, "user-posts", username];
-      default:
-        return [...baseKey, "feed"];
-    }
-  };
-
-  const buildQueryString = (pageParam: number) => {
-    const params = new URLSearchParams({
-      limit: INFINITE_SCROLLING_PAGINATION_RESULTS.toString(),
-      page: pageParam.toString(),
-      type,
-      fields,
-    });
-
-    if (type === "hive" && hiveName) {
-      params.append("hiveName", hiveName);
-    }
-    if (type === "user-posts" && username) {
-      params.append("username", username);
-    }
-
-    return `/api/post?${params.toString()}`;
-  };
+  const isRanked = type === "feed" || type === "hive";
 
   return useInfiniteQuery({
-    queryKey: getQueryKey(),
-    queryFn: async ({ pageParam = 1 }) => {
-      const query = buildQueryString(pageParam);
-      const { data: response } = await axios.get(query);
-      return response.posts as ApiPost[];
+    queryKey: ["infinite-posts", type, hiveName ?? username ?? "", isRanked ? sort : "new"],
+    queryFn: async ({ pageParam }) => {
+      const params = new URLSearchParams({
+        limit: INFINITE_SCROLLING_PAGINATION_RESULTS.toString(),
+        type,
+        sort,
+      });
+      if (hiveName) params.set("hiveName", hiveName);
+      if (username) params.set("username", username);
+      if (pageParam) params.set("cursor", pageParam);
+      const { data } = await axios.get<PostPage>(`/api/post?${params}`);
+      return data;
     },
-    initialPageParam: 1,
-    getNextPageParam: (lastPage, pages) => {
-      if (lastPage.length < INFINITE_SCROLLING_PAGINATION_RESULTS) {
-        return undefined;
-      }
-      return pages.length + 1;
-    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
     refetchOnWindowFocus: type === "saved",
-    staleTime: type === "saved" ? 0 : 5 * 60 * 1000,
+    staleTime: type === "saved" ? 0 : 60 * 1000,
   });
 };
 
@@ -83,33 +74,9 @@ export const useIsPostSaved = (postId: string, enabled: boolean = false) => {
   });
 };
 
-export const useDeletePostById = (
-  postId: string,
-  hiveName?: string,
-  username?: string
-) => {
+export const useDeletePostById = (postId: string) => {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const removePostFromCache = (postId: string) => {
-    const keys = [
-      ["infinite-posts", "feed"],
-      ["infinite-posts", "saved"],
-      ["infinite-posts", "user-posts", username],
-      hiveName ? ["infinite-posts", "hive", hiveName] : null,
-    ].filter(Boolean) as string[][];
-
-    keys.forEach((key) => {
-      queryClient.setQueryData(key, (old: any) => {
-        if (!old) return old;
-        return {
-          ...old,
-          pages: old.pages.map((page: any[]) =>
-            page.filter((post) => post._id !== postId)
-          ),
-        };
-      });
-    });
-  };
   return useMutation({
     mutationFn: async () => {
       const { data: response } = await axios.delete<ApiResponse<undefined>>(
@@ -119,7 +86,7 @@ export const useDeletePostById = (
     },
     onMutate: async () => {
       await queryClient.cancelQueries({ queryKey: ["infinite-posts"] });
-      removePostFromCache(postId);
+      updateCachedPosts(queryClient, (post) => (post._id === postId ? null : post));
     },
     onSuccess: () => {
       toast({
@@ -169,15 +136,7 @@ export const useUnsavePostById = (postId: string) => {
     },
     onMutate: async () => {
       await queryClient.cancelQueries({ queryKey: ["infinite-posts", "saved"] });
-      queryClient.setQueryData(["infinite-posts", "saved"], (old: any) => {
-        if (!old) return old;
-        return {
-          ...old,
-          pages: old.pages.map((page: any[]) =>
-            page.filter((post) => post._id !== postId)
-          ),
-        };
-      });
+      updateCachedPosts(queryClient, (post) => (post._id === postId ? null : post), ["infinite-posts", "saved"]);
     },
     onSuccess: () => {
       toast({ title: "Post unsaved" });

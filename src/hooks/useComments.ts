@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
+import { updateCachedPosts } from "./use-post";
 import { CommentFormData, LikeResponse } from "../../types/comment";
 
 // Get comments for a post
@@ -35,6 +36,9 @@ export const useCreateComment = () => {
       queryClient.invalidateQueries({
         queryKey: ["comments", variables.postId],
       });
+      updateCachedPosts(queryClient, (post) =>
+        post._id === variables.postId ? { ...post, replyCount: post.replyCount + 1 } : post
+      );
     },
   });
 };

@@ -14,6 +14,7 @@ import {
 import { Bookmark, BookmarkX, MoreHorizontal, MoreVertical, Trash2 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 
 interface PostOptionsProps {
   postId: string;
@@ -26,19 +27,18 @@ const PostOptions = ({ postId, author, hiveName }: PostOptionsProps) => {
   const pathname = usePathname();
   const isUserPost = session?.user.id === author;
 
-  const { data: isSaved } = useIsPostSaved(postId, !!session?.user);
-  const { mutate: deletePost, isPending: isDeletePending } = useDeletePostById(
-    postId,
-    hiveName
-  );
+  // asked only when the menu opens, not once for every post in the feed
+  const [open, setOpen] = useState(false);
+  const { data: isSaved } = useIsPostSaved(postId, open && !!session?.user);
+  const { mutate: deletePost, isPending: isDeletePending } = useDeletePostById(postId);
   const { mutate: savePost, isPending: isSavePending } =
     useSavePostById(postId);
   const { mutate: unSavePost, isPending: isUnsavePending } =
     useUnsavePostById(postId);
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger aria-label="Post options">
         <MoreVertical className="size-4 text-muted-foreground" />
       </DropdownMenuTrigger>
       {session?.user && (

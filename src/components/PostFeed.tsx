@@ -2,20 +2,23 @@
 import { useInfinitePosts } from "@/hooks/use-post";
 import { useIntersection } from "@mantine/hooks";
 import { FrownIcon, Loader2Icon } from "lucide-react";
-import { useEffect } from "react";
+import type { Sort } from "@/lib/hive/sorts";
+import { useEffect, useState } from "react";
 import PostComponent from "./PostComponent";
 import { Button, buttonVariants } from "./ui/button";
 import PostSkeleton from "./PostSkeleton";
+import SortTabs from "./SortTabs";
 
 interface PostFeedProps {
   type?: 'feed' | 'hive' | 'user-posts' | 'saved',
   hiveName?:string,
   username?: string,
-  fields?: string,
 }
 
-const PostFeed = ({ type='feed',hiveName,username,fields='hive,author,comments'}: PostFeedProps) => {
+const PostFeed = ({ type='feed',hiveName,username}: PostFeedProps) => {
   
+  const [sort, setSort] = useState<Sort>("hot");
+  const isRanked = type === "feed" || type === "hive";
   const { ref, entry } = useIntersection({
     root: null,
     threshold: 1,
@@ -29,15 +32,18 @@ const PostFeed = ({ type='feed',hiveName,username,fields='hive,author,comments'}
     hasNextPage,
     isFetchingNextPage,
     isLoading,
-  } = useInfinitePosts({ type, hiveName, username, fields });
+  } = useInfinitePosts({ type, hiveName, username, sort });
 
-  const posts = data?.pages.flatMap((page) => page) ?? [];
+  // a post that got hotter while you scrolled can arrive twice: show it once
+  const posts = [...new Map(data?.pages.flatMap((page) => page.posts).map((post) => [post._id, post])).values()];
 
   useEffect(() => {
     if (entry?.isIntersecting && hasNextPage && !isFetchingNextPage) {
       fetchNextPage();
     }
   }, [entry, fetchNextPage, hasNextPage, isFetchingNextPage]);
+
+  const tabs = isRanked && <SortTabs value={sort} onChange={setSort} />;
 
   if (error) {
     return (
@@ -60,7 +66,7 @@ const PostFeed = ({ type='feed',hiveName,username,fields='hive,author,comments'}
   }
 
   if(isLoading) {
-    return <PostSkeleton />
+    return <>{tabs}<PostSkeleton /></>
   }
 
   if (!isLoading && posts.length === 0) {
@@ -85,6 +91,8 @@ const PostFeed = ({ type='feed',hiveName,username,fields='hive,author,comments'}
 
 
   return (
+    <>
+    {tabs}
     <ul>
       {posts.map((post, index) => {
         const isLastPost = index === posts.length - 1;
@@ -93,7 +101,6 @@ const PostFeed = ({ type='feed',hiveName,username,fields='hive,author,comments'}
             <PostComponent
               post={post}
               hiveName={hiveName ? hiveName : post.hive.name}
-              commentAmt={post.commentCount || 0}
             />
           </li>
         );
@@ -107,6 +114,7 @@ const PostFeed = ({ type='feed',hiveName,username,fields='hive,author,comments'}
         </li>
       )}
     </ul>
+    </>
   );
 };
 

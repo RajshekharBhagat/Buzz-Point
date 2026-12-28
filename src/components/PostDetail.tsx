@@ -9,26 +9,14 @@ import PostVoteClient from "./PostVoteClient";
 import Link from "next/link";
 import PostOptions from "./PostOptions";
 import { useSession } from "next-auth/react";
-import { useGetVotesByPostId } from "@/hooks/useVotes";
 
 interface PostDetailProps {
   post: PopulatedPost;
-  commentCount: number;
 }
 
-const PostDetail = ({ post, commentCount }: PostDetailProps) => {
+const PostDetail = ({ post }: PostDetailProps) => {
   const { data: session } = useSession();
   const postId = post._id.toString();
-  const { data: votesData, isLoading: votesLoading } = useGetVotesByPostId(postId);
-
-  const upVoteCount = votesData?.filter((vote) => vote.type === "upVote").length || 0;
-  const downVoteCount = votesData?.filter((vote) => vote.type === "downVote").length || 0;
-  
-  let userVote: "upVote" | "downVote" | null = null;
-  if (session?.user.id) {
-    const userVoteData = votesData?.find((vote) => vote.user === session.user.id);
-    userVote = userVoteData?.type ?? null;
-  }
 
   const displayHiveName = post.hive?.name || "unknown";
   const authorUsername = post.author?.username || "unknown";
@@ -79,19 +67,17 @@ const PostDetail = ({ post, commentCount }: PostDetailProps) => {
         <div className="flex items-center gap-2 text-muted-foreground">
           <MessageSquare className="w-4 h-4" />
           <span className="text-sm">
-            {commentCount} {commentCount === 1 ? "Comment" : "Comments"}
+            {post.replyCount} {post.replyCount === 1 ? "Comment" : "Comments"}
           </span>
         </div>
 
-        {!votesLoading && (
-          <PostVoteClient
-            downVoteCount={downVoteCount}
-            upVoteCount={upVoteCount}
-            userVote={userVote}
-            postId={postId}
-            session={session}
-          />
-        )}
+        <PostVoteClient
+          upVotes={post.upVotes}
+          downVotes={post.downVotes}
+          userVote={post.userVote}
+          postId={postId}
+          session={session}
+        />
       </div>
     </div>
   );
