@@ -24,6 +24,16 @@ if (apply) {
   await votes.createIndex({ post: 1, user: 1 }, { unique: true });
   await votes.createIndex({ post: 1, updatedAt: -1 }); // for replay
   console.log(`Removed ${extra.length} duplicates and added the indexes`);
+
+  // people who left are now kept for 25 hours, because replay shows them
+  const db = mongoose.connection.db;
+  if (await db.listCollections({ name: "presences" }).hasNext()) {
+    const old = (await db.collection("presences").indexes()).find((i) => i.name === "seenAt_1");
+    if (old && old.expireAfterSeconds !== 90000) {
+      await db.command({ collMod: "presences", index: { name: "seenAt_1", expireAfterSeconds: 90000 } });
+      console.log("Online list: people who left are now kept for 25 hours");
+    }
+  }
 } else {
   console.log("Nothing was changed. Run again with --apply to fix this.");
 }

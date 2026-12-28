@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import HeatLegend from "@/components/HeatLegend";
 import PostFeed from "@/components/PostFeed";
+import PostSkeleton from "@/components/PostSkeleton";
 import TopHives from "@/components/TopHives";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -26,7 +28,10 @@ export default function Home() {
         </div>
       </aside>
       <div className="min-w-0">
-        <PostFeed type="feed" />
+        {/* the list reads its order from the address, which is not known at build time */}
+        <Suspense fallback={<PostSkeleton rows={3} />}>
+          <PostFeed type="feed" />
+        </Suspense>
       </div>
     </div>
   );

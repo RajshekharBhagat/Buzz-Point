@@ -6,6 +6,12 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback } from "react";
 import HiveMapView from "./HiveMapView";
 
+const DemoLink = () => (
+  <Link href="/demo" className="flex h-11 items-center rounded-md bg-ink px-5 text-base font-semibold text-white">
+    Open the demo hive
+  </Link>
+);
+
 /** The map of a real hive. Opening a cell changes the address, and the post panel follows it. */
 export default function LiveHiveMap({ hiveName }: { hiveName: string }) {
   const router = useRouter();
@@ -25,9 +31,10 @@ export default function LiveHiveMap({ hiveName }: { hiveName: string }) {
 
   if (!view) {
     return (
-      <p role="status" className="grid h-full place-items-center px-6 text-center text-lg">
-        {error ?? "Opening the hive"}
-      </p>
+      <div className="grid h-full place-content-center justify-items-center gap-4 px-6 text-center text-lg">
+        <p role="status">{error ?? "Opening the hive"}</p>
+        {error && <DemoLink />}
+      </div>
     );
   }
   if (!view.posts.length) {
@@ -35,9 +42,7 @@ export default function LiveHiveMap({ hiveName }: { hiveName: string }) {
       <div className="grid h-full place-content-center justify-items-center gap-4 px-6 text-center">
         <h2 className="font-pixel text-3xl">No posts here yet</h2>
         <p>The first post becomes the first cell. To see a full one, open the demo hive.</p>
-        <Link href="/demo" className="flex h-11 items-center rounded-md bg-ink px-5 font-semibold text-white">
-          Open the demo hive
-        </Link>
+        <DemoLink />
       </div>
     );
   }
