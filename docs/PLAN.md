@@ -100,10 +100,10 @@ Each phase ends with something that works and can be merged alone.
 **When this goes live:** run `npm run stats:rebuild` again. Until then the live site does not update these numbers.
 
 ### Phase 3: list view and new look
-- [ ] New visual identity from the prototype (marigold, ink, crimson, pixel type)
-- [ ] List view for a Hive: Hot, New, Top, search, inline voting, endless scroll
-- [ ] Post panel that opens beside the list and also works as its own page and link
-- [ ] Phone layout
+- [x] New visual identity from the prototype (marigold, ink, crimson, pixel type)
+- [x] List view for a Hive: Hot, New, Top, search, inline voting, endless scroll
+- [x] Post panel that opens beside the list and also works as its own page and link
+- [x] Phone layout
 
 **Done when:** a visitor can use the whole site without ever opening the map.
 

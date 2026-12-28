@@ -15,7 +15,7 @@ export default function Home() {
       </div>
       <aside aria-label="Hives" className="grid h-fit gap-4 lg:sticky lg:top-[72px] lg:order-last">
         <TopHives />
-        <Link href="/h/create" className={buttonVariants({ variant: "secondary" })}>
+        <Link href="/h/create" className={buttonVariants({ variant: "secondary", className: "max-lg:hidden" })}>
           Start a hive
         </Link>
         <div className="hidden rounded-lg bg-white p-5 lg:block">

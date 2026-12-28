@@ -52,6 +52,7 @@ export const useSubscribeToHive = (hiveId: string, hiveName: string) => {
   const {loginToast} = useCustomToast();
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: ["join", hiveName],
     mutationFn: async () => {
       const { data } = await axios.post("/api/hive/subscribe",{hiveId});
       return data;

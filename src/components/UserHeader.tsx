@@ -38,7 +38,7 @@ const UserHeader = ({ user }: UserHeaderProps) => {
   return (
     <header>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-4">
-        <UserAvatar user={user} className="h-[104px] w-24 bg-white" />
+        <UserAvatar user={user} onWhite className="h-[104px] w-24" />
         <div className="min-w-0 flex-1 basis-48">
           <h1 className="font-pixel text-[34px] leading-none [overflow-wrap:anywhere] sm:text-[44px]">{user.name}</h1>
           <p className="mt-1.5 [overflow-wrap:anywhere]">u/{user.username}</p>

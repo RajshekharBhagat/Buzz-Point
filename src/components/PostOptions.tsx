@@ -63,7 +63,7 @@ const PostOptions = ({ postId, href, author, className, onDeleted }: PostOptions
           Copy link
         </DropdownMenuItem>
         {session?.user && (
-          <DropdownMenuItem onSelect={() => (isSaved ? unSavePost() : savePost())}>
+          <DropdownMenuItem disabled={isSaved === undefined} onSelect={() => (isSaved ? unSavePost() : savePost())}>
             {isSaved ? <BookmarkX aria-hidden /> : <Bookmark aria-hidden />}
             {isSaved ? "Remove from saved" : "Save"}
           </DropdownMenuItem>

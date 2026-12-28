@@ -59,8 +59,14 @@
     .ce-toolbar__content {
       max-width: none;
     }
-    .codex-editor__redactor {
-      @apply pr-0 sm:pr-14;
+    /* room for the + and move buttons inside the box */
+    @media (min-width: 651px) {
+      .codex-editor {
+        padding-left: 60px;
+      }
+      .ce-toolbar {
+        left: 60px;
+      }
     }
     .cdx-input,
     .ce-code__textarea,

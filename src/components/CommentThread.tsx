@@ -44,7 +44,7 @@ const CommentThread = ({ comment, signedIn }: CommentThreadProps) => {
       )}
       {showReplies && hidden > 0 && (
         <p className="ml-1.5 mt-2 border-l-4 border-wax pl-3 text-sm text-soft sm:ml-3.5 sm:pl-4">
-          {hidden} older {hidden === 1 ? "reply is" : "replies are"} not shown
+          {hidden} more {hidden === 1 ? "reply is" : "replies are"} not shown
         </p>
       )}
     </li>

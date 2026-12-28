@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type EditorJS from "@editorjs/editorjs";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import axios, { AxiosError } from "axios";
 import { useRouter } from "next/navigation";
 import TextareaAutosize from "react-textarea-autosize";
@@ -49,7 +49,7 @@ async function loadEditor(holder: HTMLElement) {
   return () =>
     new Editor({
       holder,
-      placeholder: "Write your post, or press Tab for pictures, lists and tables",
+      placeholder: "Write your post. The + adds pictures, lists and tables.",
       inlineToolbar: true,
       minHeight: 120,
       data: { blocks: [] },
@@ -76,7 +76,9 @@ const Editor = ({ hive }: EditorProps) => {
   const editor = useRef<EditorJS | null>(null);
   const [title, setTitle] = useState("");
   const [problem, setProblem] = useState("");
-  const mustJoin = !!details && !details.isSubscribed;
+  // the page shows you as a member a moment before the server knows
+  const isJoining = useIsMutating({ mutationKey: ["join", hive.name] }) > 0;
+  const mustJoin = isJoining || (!!details && !details.isSubscribed);
 
   useEffect(() => {
     let gone = false;
@@ -134,7 +136,10 @@ const Editor = ({ hive }: EditorProps) => {
         <TextareaAutosize
           id="post-title"
           value={title}
-          onChange={(event) => setTitle(event.target.value.replace(/\n/g, " "))}
+          onChange={(event) => {
+            setTitle(event.target.value.replace(/\n/g, " "));
+            setProblem("");
+          }}
           onKeyDown={(event) => {
             if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
             event.preventDefault();
@@ -158,13 +163,13 @@ const Editor = ({ hive }: EditorProps) => {
           ref={holder}
           role="group"
           aria-labelledby="post-text"
-          className="post-editor mt-1.5 min-h-[180px] rounded-lg border-[1.5px] border-input px-3 py-2 focus-within:border-ink"
+          className="post-editor mt-1.5 min-h-[180px] rounded-lg border-[1.5px] border-input px-3 py-2 outline-offset-2 outline-ink focus-within:outline focus-within:outline-[3px]"
         />
       </div>
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border p-4 sm:px-6">
         {mustJoin && (
           <>
-            <p className="mr-auto">Only members can post in h/{hive.name}.</p>
+            <p className="mr-auto">{isJoining ? "Joining…" : `Only members can post in h/${hive.name}.`}</p>
             <JoinButton hiveId={hive._id} hiveName={hive.name} />
           </>
         )}

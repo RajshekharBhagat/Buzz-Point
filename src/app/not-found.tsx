@@ -18,7 +18,7 @@ export default function NotFound() {
           <div key={y} className={y % 2 ? "-mt-[22px] ml-[50px] flex" : "-mt-[22px] flex first:mt-0"}>
             {cells.map((warmth, x) => (
               <Hex key={x} colour={warmth === null ? "#fff" : heatColour(warmth)} ring={warmth === null} className="h-[104px] w-[100px]">
-                {warmth === null && <Bee name="lost" className="w-16" />}
+                {warmth === null && <Bee edge name="lost" className="w-16" />}
               </Hex>
             ))}
           </div>

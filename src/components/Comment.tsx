@@ -17,6 +17,9 @@ interface CommentProps {
   showReplies: boolean;
 }
 
+/** The API sends no replies below this level, so an answer there would vanish. */
+const DEEPEST = 3;
+
 const action = "inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold enabled:hover:bg-muted";
 
 const Comment = ({ comment, signedIn, isReplying, onReply, onToggleReplies, showReplies }: CommentProps) => {
@@ -63,7 +66,7 @@ const Comment = ({ comment, signedIn, isReplying, onReply, onToggleReplies, show
               </span>
             )
           )}
-          {signedIn && (
+          {signedIn && comment.depth < DEEPEST && (
             <button type="button" onClick={onReply} aria-expanded={isReplying} className={action}>
               Reply
             </button>
