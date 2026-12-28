@@ -1,6 +1,6 @@
 // Makes "one vote per person per post" a database rule.
 //   node --env-file=.env scripts/unique-votes.mjs           only reports, changes nothing
-//   node --env-file=.env scripts/unique-votes.mjs --apply   removes older duplicates, then adds the index
+//   node --env-file=.env scripts/unique-votes.mjs --apply   removes older duplicates, then adds the indexes
 import mongoose from "mongoose";
 
 const apply = process.argv.includes("--apply");
@@ -22,7 +22,8 @@ console.log(`Database ${name} on ${host}: ${await votes.countDocuments()} votes,
 if (apply) {
   if (extra.length) await votes.deleteMany({ _id: { $in: extra } });
   await votes.createIndex({ post: 1, user: 1 }, { unique: true });
-  console.log(`Removed ${extra.length} duplicates and added the unique index`);
+  await votes.createIndex({ post: 1, updatedAt: -1 }); // for replay
+  console.log(`Removed ${extra.length} duplicates and added the indexes`);
 } else {
   console.log("Nothing was changed. Run again with --apply to fix this.");
 }

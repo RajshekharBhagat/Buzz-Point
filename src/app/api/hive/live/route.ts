@@ -1,5 +1,5 @@
-import { getAuthSession } from "@/lib/auth";
 import dbConnect from "@/lib/dbConnect";
+import { getViewer } from "@/lib/guest";
 import { getMessages, isMember, touchPresence } from "@/lib/live";
 import { objectId } from "@/lib/validators/id";
 import { z } from "zod";
@@ -13,8 +13,8 @@ const schema = z.object({
 
 // "I'm here. What's new?" An open page asks this every few seconds.
 export async function POST(req: Request) {
-  const session = await getAuthSession();
-  if (!session?.user?.id) {
+  const viewer = await getViewer();
+  if (!viewer || viewer.guest) {
     return Response.json({ success: false, message: "Unauthorized Request" }, { status: 401 });
   }
   const parsed = schema.safeParse(await req.json().catch(() => null));
@@ -24,11 +24,11 @@ export async function POST(req: Request) {
   const { hiveId, chat, since } = parsed.data;
   try {
     await dbConnect();
-    if (!(await isMember(session.user.id, hiveId))) {
+    if (!(await isMember(viewer.id, hiveId))) {
       return Response.json({ success: false, message: "Join this hive to take part." }, { status: 403 });
     }
     const [online, messages] = await Promise.all([
-      touchPresence(session.user.id, hiveId),
+      touchPresence(viewer, hiveId),
       chat ? getMessages(hiveId, since ? new Date(since) : undefined) : [],
     ]);
     const data: LiveUpdate = { online, messages };

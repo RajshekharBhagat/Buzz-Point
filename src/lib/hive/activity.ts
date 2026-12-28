@@ -18,6 +18,8 @@ const current = (field: string) => ({ $ifNull: [field, 0] });
 /**
  * Updates a post's stored numbers inside the database, in one step, so two
  * people acting at the same moment cannot overwrite each other.
+ * Taking back a vote waits a moment if that vote is still being counted by
+ * another request; otherwise the count would stop at zero and then go up.
  * The heat formulas are addHeat and removeHeat from ./heat, written for MongoDB.
  */
 export async function changePost(postId: Id, change: Change) {
@@ -75,11 +77,27 @@ export async function changePost(postId: Id, change: Change) {
       },
     } as PipelineStage);
   }
-  return PostModel.findByIdAndUpdate(postId, stages as never, {
-    new: true,
-    timestamps: false,
-    projection: { upVotes: 1, downVotes: 1, hive: 1 },
-  }).lean<(Counts & { hive: Types.ObjectId }) | null>();
+  const update = (counted: object) =>
+    PostModel.findOneAndUpdate({ _id: postId, ...counted }, stages as never, {
+      new: true,
+      timestamps: false,
+      projection: { upVotes: 1, downVotes: 1, hive: 1 },
+    }).lean<(Counts & { hive: Types.ObjectId }) | null>();
+
+  const counted = {
+    ...((change.up ?? 0) < 0 && { upVotes: { $gte: 1 } }),
+    ...((change.down ?? 0) < 0 && { downVotes: { $gte: 1 } }),
+    // the vote's heat is part of the post's, so the post cannot be colder
+    ...(change.cool && { hotKey: { $gte: eventKey(change.cool.weight, change.cool.at) - 1e-6 } }),
+  };
+  if (Object.keys(counted).length) {
+    for (let tries = 0; tries < 10; tries++) {
+      const post = await update(counted);
+      if (post) return post;
+      await new Promise((done) => setTimeout(done, 40));
+    }
+  }
+  return update({});
 }
 
 /** Writes to the activity log. Losing a line only affects replay, so it never fails the request. */

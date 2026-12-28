@@ -1,5 +1,5 @@
 // Works out every post's heat, votes and reply count again from the original
-// votes and comments. Needed once for old posts, and safe to run at any time.
+// votes, comments and visits. Needed once for old posts, and safe to run at any time.
 //   npm run stats:check      only reports, changes nothing
 //   npm run stats:rebuild    writes the numbers
 import mongoose from "mongoose";
@@ -30,6 +30,11 @@ for await (const comment of db.collection("comments").find({}, { projection: { p
   if (!stats) continue;
   stats.replyCount++;
   stats.hotKey = addHeat(stats.hotKey, WEIGHT.reply, comment.createdAt.getTime());
+}
+// visits are only in the activity log, which keeps a month. Older ones have cooled to nothing.
+for await (const move of db.collection("events").find({ kind: "move", post: { $ne: null }, again: { $ne: true } })) {
+  const stats = totals.get(String(move.post))?.stats;
+  if (stats) stats.hotKey = addHeat(stats.hotKey, WEIGHT.move, move.at.getTime());
 }
 
 const updates = [];

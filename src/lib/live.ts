@@ -1,12 +1,14 @@
 import { Types } from "mongoose";
 import MessageModel, { Message } from "@/models/Message.model";
-import PresenceModel from "@/models/Presence.model";
+import PresenceModel, { Presence } from "@/models/Presence.model";
 import SubscriptionModel from "@/models/Subscription.model";
 import UserModel from "@/models/User.model";
+import type { MapBee } from "../../types/hive-map";
 import type { ChatMessage } from "../../types/live";
+import type { Viewer } from "./guest";
+import { movesTo, ONLINE_MS, seatNow } from "./hive/seats";
 
-// Someone counts as online until they have been silent this long.
-const ONLINE_MS = 25_000;
+const MAX_BEES = 200;
 const HISTORY = 50;
 // Messages are saved by several servers at once and can appear slightly out of
 // order. Each request looks back a little, and the browser ignores repeats.
@@ -15,20 +17,72 @@ const OVERLAP_MS = 5_000;
 export const isMember = async (userId: string, hiveId: string) =>
   !!(await SubscriptionModel.exists({ user: userId, hive: hiveId }));
 
-/** Records that this member is here and returns how many people are. */
-export async function touchPresence(userId: string, hiveId: string) {
-  const now = Date.now();
+const isHere = (hiveId: string, now: number) => ({ hive: hiveId, seenAt: { $gt: new Date(now - ONLINE_MS) } });
+
+/** Writes a person's presence row and returns the row as it was before. */
+async function savePresence(viewer: Viewer, hiveId: string, change: Partial<Presence>) {
+  const save = () =>
+    PresenceModel.findOneAndUpdate(
+      { hive: hiveId, user: viewer.id },
+      { $set: { name: viewer.name, guest: viewer.guest, ...change } },
+      { upsert: true, new: false }
+    ).lean<Presence | null>();
   try {
-    await PresenceModel.updateOne(
-      { hive: hiveId, user: userId },
-      { $set: { seenAt: new Date(now) } },
-      { upsert: true }
-    );
+    return await save();
   } catch (error) {
     // two tabs opened at the same moment: the other one created the row
     if ((error as { code?: number }).code !== 11000) throw error;
+    return save();
   }
-  return PresenceModel.countDocuments({ hive: hiveId, seenAt: { $gt: new Date(now - ONLINE_MS) } });
+}
+
+/** Records that this person is here and returns how many people are. */
+export async function touchPresence(viewer: Viewer, hiveId: string) {
+  const now = Date.now();
+  await savePresence(viewer, hiveId, { seenAt: new Date(now) });
+  return PresenceModel.countDocuments(isHere(hiveId, now));
+}
+
+/** True if this person was already on this cell. Most calls end here, after one small write. */
+export async function stayOnCell(viewer: Viewer, hiveId: string, post: string | null) {
+  const now = new Date();
+  const { matchedCount } = await PresenceModel.updateOne(
+    { hive: hiveId, user: viewer.id, post, seatAt: { $gt: new Date(now.getTime() - ONLINE_MS) } },
+    { $set: { seenAt: now, seatAt: now } }
+  );
+  return matchedCount > 0;
+}
+
+export const hasPresence = async (viewer: Viewer, hiveId: string) =>
+  !!(await PresenceModel.exists({ hive: hiveId, user: viewer.id }));
+
+/** Puts someone on a cell and returns what changed. */
+export async function moveToCell(viewer: Viewer, hiveId: string, post: string | null) {
+  const now = new Date();
+  const before = await savePresence(viewer, hiveId, {
+    post: post ? new Types.ObjectId(post) : null,
+    seatAt: now,
+    seenAt: now,
+  });
+  return movesTo(post, before, now.getTime());
+}
+
+/** Everyone in the hive, members and guests. */
+export async function getBees(hiveId: string): Promise<{ bees: MapBee[]; online: number }> {
+  const now = Date.now();
+  const rows = await PresenceModel.find(isHere(hiveId, now))
+    .select("user name guest post seatAt")
+    .sort({ user: 1 }) // a steady order, so the same people stay on the map
+    .limit(MAX_BEES)
+    .lean<Presence[]>();
+  const online = rows.length < MAX_BEES ? rows.length : await PresenceModel.countDocuments(isHere(hiveId, now));
+  const bees = rows.map((row) => ({
+    id: String(row.user),
+    name: row.name,
+    guest: row.guest,
+    post: seatNow(row, now),
+  }));
+  return { bees, online };
 }
 
 /** Adds public names. Emails are never read here. */

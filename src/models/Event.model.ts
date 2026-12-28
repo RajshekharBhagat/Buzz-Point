@@ -9,6 +9,8 @@ export interface ActivityEvent {
   at: Date;
   /** on "unvote": when the withdrawn vote was counted */
   since?: Date;
+  /** on "move": this person was here recently, so the visit added no heat */
+  again?: boolean;
 }
 
 const eventSchema = new Schema<ActivityEvent>({
@@ -18,6 +20,7 @@ const eventSchema = new Schema<ActivityEvent>({
   post: { type: Schema.Types.ObjectId, ref: "Post" },
   at: { type: Date, required: true },
   since: { type: Date },
+  again: { type: Boolean },
 });
 
 eventSchema.index({ hive: 1, at: 1 });
