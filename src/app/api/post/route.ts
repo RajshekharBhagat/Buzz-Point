@@ -8,6 +8,7 @@ import UserModel from "@/models/User.model";
 import VoteModel, { Vote } from "@/models/Vote.model";
 import { afterCursor, cursorAfter, cursorSchema, sortBy } from "@/lib/hive/feed";
 import { Sort, SORTS } from "@/lib/hive/sorts";
+import { SEARCH_MAX, titleFilter } from "@/lib/search";
 import { Types } from "mongoose";
 import { ZodError, z } from "zod";
 
@@ -26,6 +27,7 @@ const querySchema = z.object({
     .default("feed"),
   hiveName: z.string().nullable().optional(),
   username: z.string().nullable().optional(),
+  q: z.string().trim().max(SEARCH_MAX).optional(),
 });
 
 export async function GET(req: Request) {
@@ -34,7 +36,7 @@ export async function GET(req: Request) {
     const url = new URL(req.url);
     const session = await getAuthSession();
 
-    const { limit, sort, cursor, type, hiveName, username } = querySchema.parse(
+    const { limit, sort, cursor, type, hiveName, username, q } = querySchema.parse(
       {
         limit: url.searchParams.get("limit"),
         sort: url.searchParams.get("sort"),
@@ -42,6 +44,7 @@ export async function GET(req: Request) {
         type: url.searchParams.get("type") ?? undefined,
         hiveName: url.searchParams.get("hiveName"),
         username: url.searchParams.get("username"),
+        q: url.searchParams.get("q") ?? undefined,
       }
     );
 
@@ -137,6 +140,7 @@ export async function GET(req: Request) {
         }
         break;
     }
+    if (q) whereClause.title = titleFilter(q);
     // saved posts and profiles are always newest first
     const order: Sort = type === "feed" || type === "hive" ? sort : "new";
     const filter = cursor ? { $and: [whereClause, afterCursor(order, cursor)] } : whereClause;
