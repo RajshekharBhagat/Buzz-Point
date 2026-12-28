@@ -40,7 +40,7 @@ const HiveFrame = ({ children, panel, about }: HiveFrameProps) => {
         }}
         className={
           isMap
-            ? `absolute bottom-[6.5rem] right-4 top-[7.25rem] z-20 hidden w-[400px] ${isOpen ? "lg:block" : ""}`
+            ? `absolute bottom-[102px] right-4 top-[7.25rem] z-20 hidden w-[400px] ${isOpen ? "lg:block" : ""}`
             : "sticky top-[72px] hidden h-fit max-h-[calc(100dvh-88px)] lg:block"
         }
       >

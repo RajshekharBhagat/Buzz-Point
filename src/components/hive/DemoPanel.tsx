@@ -14,7 +14,7 @@ export default function DemoPanel({ title, note, onClose, children, footer }: {
     <aside
       aria-label={title}
       onKeyDown={(e) => e.key === "Escape" && onClose()}
-      className="absolute inset-x-0 bottom-0 z-20 flex h-[70%] flex-col rounded-t-md bg-white max-lg:border-t-4 max-lg:border-ink lg:inset-x-auto lg:bottom-[6.5rem] lg:right-4 lg:top-14 lg:h-auto lg:w-[360px] lg:rounded-md"
+      className="absolute inset-x-0 bottom-0 z-20 flex h-[70%] flex-col rounded-t-md bg-white max-lg:border-t-4 max-lg:border-ink lg:inset-x-auto lg:bottom-[102px] lg:right-4 lg:top-14 lg:h-auto lg:w-[360px] lg:rounded-md"
     >
       <header className="flex items-start gap-2 border-b py-3 pl-5 pr-2">
         <div className="min-w-0 flex-1">
