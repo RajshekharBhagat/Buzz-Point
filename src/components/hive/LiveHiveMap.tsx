@@ -1,0 +1,56 @@
+"use client";
+import { useHiveMap } from "@/hooks/useHiveMap";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback } from "react";
+import HiveMapView from "./HiveMapView";
+
+/** The map of a real hive. Opening a cell changes the address, and the post panel follows it. */
+export default function LiveHiveMap({ hiveName }: { hiveName: string }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const openId = pathname.match(/\/post\/([a-f\d]{24})/i)?.[1] ?? null;
+  const { view, isLive, error, move, vote, loadReplay } = useHiveMap(hiveName, openId);
+
+  const open = useCallback(
+    (postId: string) => router.push(`/h/${encodeURIComponent(hiveName)}/post/${postId}?view=map`, { scroll: false }),
+    [router, hiveName]
+  );
+
+  if (!view) {
+    return (
+      <p role="status" className="grid h-full place-items-center px-6 text-center text-lg">
+        {error ?? "Opening the hive"}
+      </p>
+    );
+  }
+  if (!view.posts.length) {
+    return (
+      <div className="grid h-full place-content-center justify-items-center gap-4 px-6 text-center">
+        <h2 className="font-pixel text-3xl">No posts here yet</h2>
+        <p>The first post becomes the first cell. To see a full one, open the demo hive.</p>
+        <Link href="/demo" className="flex h-11 items-center rounded-md bg-ink px-5 font-semibold text-white">
+          Open the demo hive
+        </Link>
+      </div>
+    );
+  }
+  return (
+    <div className="relative h-full">
+      <HiveMapView
+        view={view}
+        isLive={isLive}
+        selectedId={openId}
+        onMove={move}
+        onOpen={open}
+        onVote={vote}
+        loadReplay={loadReplay}
+      />
+      {error && (
+        <p role="alert" className="absolute left-4 top-20 rounded-md bg-ink px-4 py-3 text-sm text-white">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

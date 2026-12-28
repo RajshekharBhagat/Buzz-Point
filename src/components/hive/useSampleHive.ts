@@ -4,15 +4,31 @@ import type { VoteType } from "../../../types/vote";
 import { addHeat, WEIGHT } from "@/lib/hive/heat";
 import { replayStart } from "@/lib/hive/moment";
 import { createReplay } from "@/lib/hive/replay";
-import { createSample } from "@/lib/hive/sample";
+import { createSample, SamplePost } from "@/lib/hive/sample";
 
 /** What a visitor did in the sample hive. It stays in their browser. */
-type Mine = { post: string | null | undefined; votes: Map<string, { type: VoteType; at: number }> };
+type Mine = {
+  post: string | null | undefined;
+  votes: Map<string, { type: VoteType; at: number }>;
+  sealed: (SamplePost & { _id: string })[];
+};
+const nothing = (): Mine => ({ post: undefined, votes: new Map(), sealed: [] });
 
 function withMine(view: MapView, mine: Mine): MapView {
   const me = mine.post === undefined ? view.me : { ...view.me, post: mine.post };
-  if (!mine.votes.size) return { ...view, me };
-  const posts = view.posts.map((p) => {
+  if (!mine.votes.size && !mine.sealed.length) return { ...view, me };
+  const sealed = mine.sealed.map(({ _id, title, author, createdAt }) => ({
+    _id,
+    title,
+    author,
+    hotKey: addHeat(null, WEIGHT.post, createdAt),
+    upVotes: 0,
+    downVotes: 0,
+    userVote: null,
+    replyCount: 0,
+    createdAt: new Date(createdAt).toISOString(),
+  }));
+  const posts = [...view.posts, ...sealed].map((p) => {
     const vote = mine.votes.get(p._id);
     if (!vote) return p;
     const up = vote.type === "upVote";
@@ -24,6 +40,7 @@ function withMine(view: MapView, mine: Mine): MapView {
       hotKey: up ? addHeat(p.hotKey, WEIGHT.vote, vote.at) : p.hotKey,
     };
   });
+  posts.sort((a, b) => b.hotKey - a.hotKey);
   return { ...view, me, posts };
 }
 
@@ -31,12 +48,12 @@ function withMine(view: MapView, mine: Mine): MapView {
 export function useSampleHive(now: number, busy = false) {
   const sample = useMemo(() => createSample(now, busy), [now, busy]);
   const [base, setBase] = useState(sample.view);
-  const [mine, setMine] = useState<Mine>({ post: undefined, votes: new Map() });
+  const [mine, setMine] = useState<Mine>(nothing);
   const [shown, setShown] = useState(sample);
   if (shown !== sample) {
     setShown(sample);
     setBase(sample.view);
-    setMine({ post: undefined, votes: new Map() });
+    setMine(nothing);
   }
 
   useEffect(() => {
@@ -66,7 +83,18 @@ export function useSampleHive(now: number, busy = false) {
       return { ...m, votes };
     });
   }, []);
+  /** Makes a post out of chat messages. Returns its id. */
+  const seal = useCallback((title: string, text: string) => {
+    const createdAt = Date.now();
+    const _id = `ffffff09${createdAt.toString(16).padStart(16, "0")}`;
+    setMine((m) => ({ ...m, sealed: [...m.sealed, { _id, title, author: "You", createdAt, text, replies: [] }] }));
+    return _id;
+  }, []);
   const loadReplay = useCallback(async () => sample.replay, [sample]);
   const view = useMemo(() => withMine(base, mine), [base, mine]);
-  return { view, onMove, onVote, loadReplay, posts: sample.posts };
+  const posts = useMemo(
+    () => new Map<string, SamplePost>([...sample.posts, ...mine.sealed.map((p) => [p._id, p] as const)]),
+    [sample, mine.sealed]
+  );
+  return { view, onMove, onVote, loadReplay, seal, posts };
 }
