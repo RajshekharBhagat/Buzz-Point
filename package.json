@@ -6,7 +6,10 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "vitest run",
+    "stats:check": "node --env-file=.env --experimental-strip-types --no-warnings scripts/rebuild-post-stats.mjs",
+    "stats:rebuild": "node --env-file=.env --experimental-strip-types --no-warnings scripts/rebuild-post-stats.mjs --apply"
   },
   "dependencies": {
     "@auth/mongodb-adapter": "^3.7.4",
@@ -67,6 +70,7 @@
     "eslint-config-next": "15.1.5",
     "postcss": "^8",
     "tailwindcss": "^3.4.1",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   }
 }
