@@ -1,11 +1,8 @@
 "use client";
 
-import { ImageIcon, Link } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import { Session } from "next-auth";
 import { usePathname, useRouter } from "next/navigation";
-import { Button } from "./ui/button";
-import UserAvatar from "./UserAvatar";
-import { Input } from "./ui/input";
 
 interface MiniCreatePostProps {
   session: Session | null;
@@ -14,18 +11,16 @@ interface MiniCreatePostProps {
 const MiniCreatePost = ({ session }: MiniCreatePostProps) => {
   const router = useRouter();
   const pathname = usePathname();
+
   return (
-    <div className="bg-green-100 h-fit px-2 py-2 rounded-lg shadow-md">
-      <div className="flex items-center justify-between gap-1.5">
-        <div className="relative">
-          <UserAvatar user={session?.user} />
-          <span className="absolute size-2 ring-2 ring-emerald-100 bg-green-500 rounded-full bottom-0 right-0 " />
-        </div>
-        <Input readOnly className="bg-emerald-50" placeholder="Create post" onClick={() => router.push(pathname + '/submit')} />
-        <Button onClick={() => router.push(pathname + '/submit')} variant={'ghost'}><ImageIcon className="text-zinc-500" /></Button>
-        <Button onClick={() => router.push(pathname + '/submit')} variant={'ghost'}><Link className="text-zinc-500" /></Button>
-      </div>
-    </div>
+    <button
+      type="button"
+      onClick={() => router.push(pathname + "/submit")}
+      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium text-slate-700 bg-slate-100 border border-slate-200/80 hover:bg-slate-200 hover:border-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 active:bg-slate-300/80 transition-all duration-200 select-none"
+    >
+      <PlusIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      <span>Create post</span>
+    </button>
   );
 };
 
