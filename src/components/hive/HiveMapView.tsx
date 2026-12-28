@@ -1,7 +1,7 @@
 "use client";
 import { KeyboardEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { VoteType } from "../../../types/vote";
-import { liveMoment, MAP_LIMIT, newsBetween } from "@/lib/hive/moment";
+import { later, liveMoment, MAP_LIMIT, newsBetween } from "@/lib/hive/moment";
 import type { Sort } from "@/lib/hive/sorts";
 import { num, plural } from "@/lib/hive/words";
 import type { Direction } from "./canvas/hex";
@@ -9,6 +9,7 @@ import HiveMap, { HiveMapHandle } from "./HiveMap";
 import RankedList from "./RankedList";
 import ReplayBar from "./ReplayBar";
 import type { HiveMapViewProps } from "./types";
+import { useClock } from "./useClock";
 import { useReplay } from "./useReplay";
 import { useSteadyOrder } from "./useSteadyOrder";
 import WhoIsHere from "./WhoIsHere";
@@ -33,7 +34,9 @@ function Hive({ view, isLive, isSample = false, selectedId = null, onMove, onOpe
   const [liveNews, setLiveNews] = useState("");
   const moveTimer = useRef(0);
 
-  const live = useMemo(() => liveMoment(view), [view]);
+  const received = useMemo(() => liveMoment(view), [view]);
+  const now = useClock(view.now);
+  const live = useMemo(() => later(received, now), [received, now]);
   const names = useMemo(
     () => new Map([...view.bees.map((b) => [b.id, b.name] as const), [view.me.id, "You"] as const]),
     [view.bees, view.me.id]
@@ -57,14 +60,14 @@ function Hive({ view, isLive, isSample = false, selectedId = null, onMove, onOpe
     return () => clearTimeout(timer);
   }, [load]);
 
-  const before = useRef(live);
+  const before = useRef(received);
   useEffect(() => {
-    const news = newsBetween(before.current, live);
-    before.current = live;
+    const news = newsBetween(before.current, received);
+    before.current = received;
     if (!news.length || isPast) return;
     setLiveNews(news[0].text);
     map.current?.pulse(news.flatMap((n) => n.post ?? []));
-  }, [live, isPast]);
+  }, [received, isPast]);
 
   useEffect(() => () => clearTimeout(moveTimer.current), []);
 

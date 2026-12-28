@@ -112,7 +112,8 @@ export class Comb {
         return;
       }
       const { size, lines } = text.fit(g, cell.title);
-      const px = size * r;
+      // half sizes, so that growing cells do not need new letters for every frame
+      const px = Math.round(size * r * 2) / 2;
       if (px <= 6) return;
       g.font = text.font(px);
       g.textAlign = "center";

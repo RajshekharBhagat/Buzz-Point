@@ -82,6 +82,13 @@ export function liveMoment(view: MapView): Moment {
   };
 }
 
+/** The same posts and people, a little later: only the heat has cooled. */
+export const later = (moment: Moment, at: number): Moment => ({
+  ...moment,
+  at,
+  scale: heatScale(moment.posts, moment.hottest, at),
+});
+
 export const replayStart = (data: ReplayData): HiveState => ({
   ...emptyState(data.start.at),
   posts: new Map(data.start.posts.map(({ _id, ...post }) => [_id, post])),
@@ -92,12 +99,19 @@ export function pastMoments(data: ReplayData, live: Moment) {
   const created = new Map<string, number>();
   for (const e of data.events) if (e.kind === "post" && e.post) created.set(e.post, e.at);
   const all = [...new Set([...data.start.posts.map((p) => p._id), ...created.keys()])];
+  // most posts do not change from one step to the next, so their objects are used again
+  const made = new Map<string, MomentPost>();
 
   return (state: HiveState): Moment => {
     const posts = new Map<string, MomentPost>();
     for (const [id, p] of state.posts) {
+      const known = made.get(id);
+      if (known && known.hotKey === p.hotKey && known.votes === p.votes && known.replies === p.replies) {
+        posts.set(id, known);
+        continue;
+      }
       const now = live.posts.get(id);
-      posts.set(id, {
+      const post: MomentPost = {
         ...p,
         id,
         title: data.titles[id] ?? now?.title ?? "Deleted post",
@@ -105,7 +119,9 @@ export function pastMoments(data: ReplayData, live: Moment) {
         score: p.votes,
         createdAt: created.get(id) ?? now?.createdAt ?? null,
         voted: false,
-      });
+      };
+      made.set(id, post);
+      posts.set(id, post);
     }
     const hottest = rankPosts(posts, "hot");
     return {
@@ -122,14 +138,14 @@ export function pastMoments(data: ReplayData, live: Moment) {
 
 export type News = { post: string | null; text: string };
 
-/** One line about an event. Without a known name it says what happened to the post instead. */
+/** One line about an event. It never says who voted: votes are private. */
 export function describe(e: HiveEvent, title: string | undefined, name: string | undefined): string | null {
   if (e.kind === "chat") return name ? `${name} wrote in the chat` : "New message in the chat";
   if (!title || e.kind === "move" || e.kind === "unvote") return null;
   const post = `“${title}”`;
   if (e.kind === "post") return name ? `${name} posted ${post}` : `New post: ${post}`;
   if (e.kind === "reply") return name ? `${name} replied to ${post}` : `${post} got a reply`;
-  return name ? `${name} upvoted ${post}` : `${post} got an upvote`;
+  return `${post} got an upvote`;
 }
 
 /** What happened between two live updates, newest posts first. */

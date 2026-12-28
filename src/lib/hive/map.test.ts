@@ -105,10 +105,11 @@ describe("moments", () => {
     expect(activityBars([], 0, HOUR, 2)).toEqual([0, 0]);
   });
 
-  it("tells what happened with and without a name", () => {
+  it("tells what happened, but never who voted", () => {
     const e = { at: 1, kind: "vote" as const, actor: "a", post: "p" };
-    expect(tell(e, "Low tide", "Maya")).toBe("Maya upvoted “Low tide”");
-    expect(tell(e, "Low tide", undefined)).toBe("“Low tide” got an upvote");
+    expect(tell(e, "Low tide", "Maya")).toBe("“Low tide” got an upvote");
+    expect(tell({ ...e, kind: "reply" }, "Low tide", "Maya")).toBe("Maya replied to “Low tide”");
+    expect(tell({ ...e, kind: "reply" }, "Low tide", undefined)).toBe("“Low tide” got a reply");
     expect(tell({ ...e, kind: "move" }, "Low tide", "Maya")).toBeNull();
   });
 });

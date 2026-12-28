@@ -7,6 +7,11 @@ function Lab({ now }: { now: number }) {
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const { posts, ...hive } = useSampleHive(now, busy);
+  // the server sends aliases, and nobody for votes
+  const alias = async () => {
+    const data = await hive.loadReplay();
+    return { ...data, events: data.events.map((e) => ({ ...e, actor: e.kind.endsWith("vote") ? "" : e.actor.slice(-3), again: true })) };
+  };
   const post = open ? posts.get(open) : null;
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] flex-col">
@@ -17,7 +22,7 @@ function Lab({ now }: { now: number }) {
         {post && <button id="close" onClick={() => setOpen(null)} className="truncate">Close {post.title}</button>}
       </div>
       <div className="min-h-0 flex-1">
-        <HiveMapView {...hive} isLive isSample selectedId={open} onOpen={setOpen} />
+        <HiveMapView {...hive} loadReplay={alias} isLive isSample selectedId={open} onOpen={setOpen} />
       </div>
     </div>
   );

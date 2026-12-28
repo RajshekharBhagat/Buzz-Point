@@ -10,5 +10,9 @@ export function ago(then: number, now: number) {
   return `${plural(Math.floor(minutes / 1440), "day")} ago`;
 }
 
-export const clock = (at: number) =>
-  new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+let format: Intl.DateTimeFormat | undefined;
+
+export function clock(at: number) {
+  format ??= new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+  return format.format(at);
+}
