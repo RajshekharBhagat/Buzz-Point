@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BuzzPoint hive map</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600;700&family=Pixelify+Sans:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light;--wax:#ffc61a;--ink:#2b1205;--soft:#6d4a35;--hot:#d81e4a;--line:#eadfd6;--paper:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--wax);color:var(--ink);font:16px/1.45 "Instrument Sans",system-ui,sans-serif;overflow:hidden;font-variant-ligatures:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px;padding:0 14px;border-radius:4px;font-weight:600}
+button:disabled{cursor:not-allowed;opacity:.5}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+[hidden]{display:none!important}
+h1,h2,p{margin:0}
+#map{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#map.over{cursor:pointer}#map.drag{cursor:grabbing}
+header{position:fixed;inset:0 0 auto;display:flex;align-items:center;gap:4px 14px;padding:10px 16px;background:var(--wax)}
+h1{font:600 30px/1 "Pixelify Sans",sans-serif}
+#where{line-height:1.2;margin-right:auto}
+#where b{display:block}#where span{font-size:14px}
+header button{background:var(--ink);color:#fff}
+header button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
+#zoom{position:fixed;left:16px;bottom:112px;display:grid;gap:4px}
+#zoom button{width:44px;padding:0;background:var(--ink);color:#fff;font-size:20px}
+aside{position:fixed;top:68px;right:16px;bottom:108px;width:360px;background:var(--paper);border-radius:6px;display:flex;flex-direction:column;overflow:hidden}
+.top{display:flex;align-items:flex-start;gap:8px;padding:14px 6px 10px 18px;border-bottom:1px solid var(--line)}
+.top div{flex:1}
+.top h2{font:600 25px/1.1 "Pixelify Sans",sans-serif;font-variant-ligatures:none;outline:0;overflow-wrap:anywhere}
+.top p{font-size:14px;color:var(--soft);margin-top:5px}
+.body{flex:1;overflow-y:auto;padding:14px 18px;overscroll-behavior:contain}
+.say{margin-bottom:14px}.say b{font-size:14px}.say time{font-size:13px;color:var(--soft);margin-left:6px}
+#pText{margin-bottom:16px}
+#pQuotes{margin-bottom:16px;padding:12px 14px;background:#fff1c2;border-radius:4px}
+#pQuotes:empty{display:none}#pQuotes p+p{margin-top:8px}
+form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
+input:not([type=range]){flex:1;width:100%;min-height:44px;border:1.5px solid #a48977;border-radius:4px;padding:0 12px;background:#fff;font-size:16px}
+.go{background:var(--hot);color:#fff}
+#vote{margin-bottom:18px;border:2px solid var(--hot);color:var(--hot)}
+#vote[aria-pressed=true]{background:var(--hot);color:#fff}
+#msgs{padding:8px;user-select:none}
+#msgs button{display:block;width:100%;text-align:left;font-weight:400;padding:7px 10px;border-radius:4px;margin-bottom:2px}
+#msgs button:hover{background:#fff6da}
+#msgs button[aria-pressed=true]{background:var(--wax)}
+#msgs b{font-size:14px;display:block}
+#hint{padding:10px 18px;font-size:14px;background:#fff1c2}
+#seal{display:grid;background:var(--wax)}
+#seal p{font-weight:600}
+#found{font-weight:600;padding:10px 0}#iFind{border-color:var(--ink)}
+nav{display:flex;gap:8px}
+#list{position:fixed;inset:var(--top,68px) 0 96px;overflow-y:auto;background:var(--wax);padding:8px 16px 20px}
+#list>div{max-width:700px;margin:auto}
+#list.beside{right:376px}
+.tabs{display:flex;gap:4px}
+.tabs button{flex:1;border:2px solid var(--ink);padding:0 10px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:#fff}
+#list .tabs{margin-top:8px}
+#rows>button{display:grid;grid-template-columns:1fr auto;gap:2px 16px;width:100%;text-align:left;padding:14px 16px;margin-bottom:6px;background:var(--paper);align-items:center}
+#rows small{font-size:14px;font-weight:400;color:var(--soft)}
+#rows i{grid-row:1/3;grid-column:2;width:90px;height:12px;background:#f3e6dc;display:block}
+#rows i::before{content:"";display:block;height:100%;width:var(--h);background:var(--hot)}
+article{display:flex;gap:4px;background:var(--paper);border-radius:6px;margin-bottom:10px;padding:10px 14px 10px 8px}
+article.on{outline:3px solid var(--ink)}
+article>button:first-child{align-self:flex-start;width:58px;min-height:62px;padding:0;flex:none;color:var(--hot);line-height:1.1}
+article>button:first-child::before{content:"";display:block;margin:0 auto 6px;border:9px solid transparent;border-top:0;border-bottom:12px solid currentColor;width:0}
+article>button:first-child[aria-pressed=true]{background:var(--hot);color:#fff}
+article>button+button{flex:1;text-align:left;font-weight:400;padding:4px 6px}
+article strong{display:block;font-size:19px;line-height:1.25;margin:3px 0 5px}
+article span{display:block}
+article canvas,#pArt{display:block;width:100%;max-height:300px;aspect-ratio:16/9;object-fit:cover;image-rendering:pixelated;border-radius:4px;margin:10px 0 8px}
+#pArt{max-height:none;margin:0 0 14px}
+#ranked{padding:6px 8px}
+#ranked button{display:grid;grid-template-columns:34px 1fr;gap:0 10px;align-items:center;width:100%;text-align:left;padding:8px 10px}
+#ranked button:hover,#ranked button.on{background:#fff1c2}
+#ranked b{grid-row:1/3;width:34px;height:38px;display:grid;place-items:center;font-size:14px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+#ranked span{line-height:1.25}
+#ranked small{font-size:13px;font-weight:400;color:var(--soft)}
+#rank .tabs{padding:10px 14px;border-bottom:1px solid var(--line)}
+footer{position:fixed;inset:auto 0 0;background:var(--ink);color:#fff;padding:8px 16px 10px;display:grid;grid-template-columns:auto 1fr auto;gap:0 14px;align-items:center}
+footer button{background:var(--wax);color:var(--ink)}
+#stat{grid-column:3;grid-row:1;font-size:14px;color:#ffdf80;white-space:nowrap;padding-bottom:4px}#stat:empty{display:none}
+#play,#track,#clock{grid-row:2}
+#tick{grid-row:1;grid-column:1/3;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-bottom:4px}
+#track{position:relative;height:44px}
+#bars{position:absolute;inset:4px 8px;display:flex;align-items:flex-end;gap:2px}
+#bars i{flex:1;background:#8a5b3c;height:var(--h)}#bars i.on{background:var(--wax)}
+#scrub{position:absolute;inset:0;width:100%;height:100%;margin:0;appearance:none;background:none;cursor:ew-resize}
+#scrub:focus-visible{outline-color:#fff}
+#scrub::-webkit-slider-thumb{appearance:none;width:16px;height:44px;background:#fff;border:5px solid var(--ink);border-radius:0}
+#scrub::-moz-range-thumb{width:8px;height:36px;background:#fff;border:4px solid var(--ink);border-radius:0}
+#clock{min-width:92px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+@media(max-width:760px){
+ h1{font-size:24px}header{padding:8px 12px;gap:8px 12px;flex-wrap:wrap;background:var(--wax)}nav{width:100%}header button{padding:0 11px;flex:1}#where{font-size:14px;flex:1 1 0}#where span{font-size:13px}#stat{display:none}#tick{grid-column:1/-1}
+ aside{inset:auto 0 0;width:auto;height:60%;border-radius:6px 6px 0 0;z-index:2}
+ #zoom{left:12px}#zIn,#zOut{display:none}#clock{min-width:64px;font-size:15px}footer{padding-inline:12px;gap:0 8px}
+}
+@media(max-width:420px){nav{gap:4px}header button{padding:0 4px;font-size:15px}}
+</style>
+</head>
+<body>
+<canvas id="map" role="img" aria-label="Map of the hive. Every post is a cell and every member is a bee. Use the List button to read the same posts as a normal feed."></canvas>
+<header>
+ <h1>BuzzPoint</h1>
+ <p id="where"><b id="spot"></b><span id="here"></span></p>
+ <nav><button id="bWorld">All hives</button><button id="bList">List</button><button id="bChat" aria-pressed="false">Chat</button><button id="bBusy" aria-pressed="false">Busy day</button></nav>
+</header>
+<div id="zoom"><button id="zIn" aria-label="Zoom in">+</button><button id="zOut" aria-label="Zoom out">−</button><button id="zFit" aria-label="Show the whole hive">⤢</button></div>
+<section id="list" aria-label="List view" hidden><div><input id="iFind" type="search" aria-label="Search" autocomplete="off"><div class="tabs" id="tabsL"></div><p id="found"></p></div><div id="rows"></div></section>
+
+<aside id="rank" aria-labelledby="rTitle" hidden>
+ <div class="top"><div><h2 id="rTitle">Posts</h2><p>Point at one to find it on the map.</p></div></div>
+ <div class="tabs" id="tabsR"></div>
+ <div class="body" id="ranked"></div>
+</aside>
+
+<aside id="post" aria-labelledby="pTitle" hidden>
+ <div class="top"><div><h2 id="pTitle" tabindex="-1"></h2><p id="pMeta"></p></div><button id="pClose">Close</button></div>
+ <div class="body"><canvas id="pArt" width="40" height="40" aria-hidden="true"></canvas><p id="pText"></p><div id="pQuotes"></div><button id="vote" aria-pressed="false"></button><div id="replies"></div></div>
+ <form id="fReply"><input id="iReply" aria-label="Your reply" placeholder="Reply as a guest" maxlength="200" autocomplete="off"><button class="go">Reply</button></form>
+</aside>
+
+<aside id="chat" aria-labelledby="cTitle" hidden>
+ <div class="top"><div><h2 id="cTitle" tabindex="-1">Live chat</h2><p>Good conversation shouldn’t scroll away.</p></div><button id="cClose">Close</button></div>
+ <div class="body" id="msgs"></div>
+ <p id="hint">Drag across messages, or tap them, to seal them into a post.</p>
+ <form id="seal" hidden><p id="sealN"></p><input id="iSeal" aria-label="Title for the new post" placeholder="Give the post a title" maxlength="60" autocomplete="off"><button class="go">Seal into a cell</button></form>
+ <form id="fChat"><input id="iChat" aria-label="Your message" placeholder="Message the hive" maxlength="200" autocomplete="off"><button class="go">Send</button></form>
+</aside>
+
+<footer>
+ <p id="tick"></p><p id="stat"></p>
+ <button id="play">Replay the day</button>
+ <div id="track"><div id="bars"></div><input id="scrub" type="range" min="0" max="1000" value="1000" aria-label="Time, over the last 24 hours"></div>
+ <span id="clock"></span>
+</footer>
+
+<script src="content.js"></script>
+<script src="hive.js"></script>
+</body>
+</html>
