@@ -152,7 +152,7 @@ export async function GET(req: Request) {
           query = query.populate("hive", " _id name description");
           break;
         case "author":
-          query = query.populate("author", "_id name username email image");
+          query = query.populate("author", "_id name username image");
           break;
         case "comments":
           //TODO:
