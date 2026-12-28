@@ -1,7 +1,7 @@
 import { cache } from "react";
 import type { FeedPost } from "@/hooks/use-post";
-import { getAuthSession } from "@/lib/auth";
 import dbConnect from "@/lib/dbConnect";
+import { getViewer } from "@/lib/guest";
 import { isId } from "@/lib/validators/id";
 import PostModel from "@/models/Post.model";
 import VoteModel, { Vote } from "@/models/Vote.model";
@@ -12,13 +12,13 @@ export const getPost = cache(async (nameInUrl: string, postId: string): Promise<
   const hive = await getHive(nameInUrl);
   if (!hive || !isId(postId)) return null;
   await dbConnect();
-  const [session, post] = await Promise.all([
-    getAuthSession(),
+  const [viewer, post] = await Promise.all([
+    getViewer(),
     PostModel.findOne({ _id: postId, hive: hive._id }).populate("author", "_id name username image").lean() as any,
   ]);
   if (!post) return null;
-  const vote = session?.user?.id
-    ? await VoteModel.findOne({ post: postId, user: session.user.id }).select("type").lean<Pick<Vote, "type">>()
+  const vote = viewer
+    ? await VoteModel.findOne({ post: postId, user: viewer.id }).select("type").lean<Pick<Vote, "type">>()
     : null;
 
   // turns ids and dates into text, as the API does

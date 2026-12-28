@@ -1,5 +1,6 @@
 "use client";
 import { useHiveMap } from "@/hooks/useHiveMap";
+import { postPath } from "@/lib/paths";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback } from "react";
@@ -13,8 +14,13 @@ export default function LiveHiveMap({ hiveName }: { hiveName: string }) {
   const { view, isLive, error, move, vote, loadReplay } = useHiveMap(hiveName, openId);
 
   const open = useCallback(
-    (postId: string) => router.push(`/h/${encodeURIComponent(hiveName)}/post/${postId}?view=map`, { scroll: false }),
-    [router, hiveName]
+    (postId: string) => {
+      const path = `${postPath(hiveName, postId)}?view=map`;
+      // one step back always closes the post, however many were opened
+      if (openId) router.replace(path, { scroll: false });
+      else router.push(path, { scroll: false });
+    },
+    [router, hiveName, openId]
   );
 
   if (!view) {

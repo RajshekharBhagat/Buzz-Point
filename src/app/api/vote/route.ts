@@ -1,5 +1,5 @@
 import dbConnect from "@/lib/dbConnect";
-import { getViewer } from "@/lib/guest";
+import { getOrCreateViewer } from "@/lib/guest";
 import { changePost, logEvent } from "@/lib/hive/activity";
 import { WEIGHT } from "@/lib/hive/heat";
 import { guestMayVote } from "@/lib/limits";
@@ -19,16 +19,13 @@ const heat = (at: Date) => ({ weight: WEIGHT.vote, at: at.getTime() });
  * change, so simultaneous clicks cannot count twice.
  */
 export async function PATCH(req: Request) {
-  const viewer = await getViewer();
-  if (!viewer) {
-    return Response.json({ success: false, message: "Unauthorized Request" }, { status: 401 });
-  }
   const parsed = PostVoteValidator.safeParse(await readJson(req));
   if (!parsed.success) {
     return Response.json({ success: false, message: "Invalid Input" }, { status: 422 });
   }
   const { voteType } = parsed.data;
   const postId = parsed.data.postId.toLowerCase(); // one spelling, because votes are counted per post
+  const viewer = await getOrCreateViewer(); // someone who has not opened a map yet becomes a guest here
   const user = viewer.id;
   const up = voteType === "upVote";
 

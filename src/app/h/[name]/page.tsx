@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import HiveHeader, { HiveView } from "@/components/HiveHeader";
+import LiveHiveMap from "@/components/hive/LiveHiveMap";
 import PostFeed from "@/components/PostFeed";
 import { getHive } from "./getHive";
 
@@ -13,17 +14,21 @@ const Page = async ({ params, searchParams }: PageProps) => {
   if (!hive) notFound();
   const view: HiveView = (await searchParams).view === "map" ? "map" : "list";
 
+  const header = <HiveHeader hive={{ _id: hive._id, name: hive.name }} view={view} />;
+  if (view === "map") {
+    return (
+      <div className="flex h-full flex-col">
+        {header}
+        <div className="min-h-0 flex-1">
+          <LiveHiveMap key={hive.name} hiveName={hive.name} />
+        </div>
+      </div>
+    );
+  }
   return (
     <>
-      <HiveHeader hive={{ _id: hive._id, name: hive.name }} view={view} />
-      {view === "map" ? (
-        <>
-          {/* map goes here */}
-          <PostFeed key={hive.name} type="hive" hiveName={hive.name} />
-        </>
-      ) : (
-        <PostFeed key={hive.name} type="hive" hiveName={hive.name} />
-      )}
+      {header}
+      <PostFeed key={hive.name} type="hive" hiveName={hive.name} />
     </>
   );
 };

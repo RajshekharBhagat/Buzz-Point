@@ -1,4 +1,5 @@
 import { getAuthSession } from "@/lib/auth";
+import { getViewer } from "@/lib/guest";
 import dbConnect from "@/lib/dbConnect";
 import HiveModel from "@/models/Hives.model";
 import PostModel from "@/models/Post.model";
@@ -153,8 +154,9 @@ export async function GET(req: Request) {
       .lean<(Record<string, unknown> & { _id: Types.ObjectId })[]>();
     const page = found.slice(0, limit);
 
-    const myVotes = session
-      ? await VoteModel.find({ user: session.user.id, post: { $in: page.map((post) => post._id) } })
+    const viewer = await getViewer();
+    const myVotes = viewer
+      ? await VoteModel.find({ user: viewer.id, post: { $in: page.map((post) => post._id) } })
           .select("post type")
           .lean<Pick<Vote, "post" | "type">[]>()
       : [];

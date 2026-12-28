@@ -12,6 +12,9 @@ export default function Home() {
         <p className="mt-3 max-w-[58ch] text-lg">
           Every post is a cell. Votes and replies heat it up, and it cools when people move on.
         </p>
+        <Link href="/demo" className={buttonVariants({ className: "mt-5 h-12 px-6 text-base" })}>
+          Open the demo hive
+        </Link>
       </div>
       <aside aria-label="Hives" className="grid h-fit gap-4 lg:sticky lg:top-[72px] lg:order-last">
         <TopHives />
