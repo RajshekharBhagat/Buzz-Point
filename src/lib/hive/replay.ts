@@ -8,6 +8,8 @@ export type HiveEvent = {
   post?: string | null;
   /** on "unvote": when the withdrawn vote was counted */
   since?: number;
+  /** on "move": this person was here recently, so the visit adds no heat */
+  again?: boolean;
 };
 
 export type PostState = { hotKey: number; votes: number; replies: number };
@@ -51,7 +53,7 @@ function apply(state: HiveState, e: HiveEvent) {
   }
   if (e.kind === "vote") post.votes++;
   if (e.kind === "reply") post.replies++;
-  post.hotKey = addHeat(post.hotKey, WEIGHT[e.kind], e.at);
+  if (!e.again) post.hotKey = addHeat(post.hotKey, WEIGHT[e.kind], e.at);
 }
 
 /**

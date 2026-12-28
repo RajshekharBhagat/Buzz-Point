@@ -53,12 +53,11 @@ function eventsSince(start: number, { posts, votes, replies, log }: ReplaySource
       if (!post || since === undefined) continue;
       add({ at: since, kind: "vote", actor, post }); // it counted until it was withdrawn
       add({ at, kind, actor, post, since });
-    } else if (post && known.has(post) && !again) {
-      add({ at, kind, actor, post });
+    } else if (post && known.has(post)) {
+      add({ at, kind, actor, post, ...(again && { again }) });
       seated.add(actor);
     } else if (seated.delete(actor)) {
-      // In a replay every move to a post adds heat. This one did not, or its
-      // post is not included, so the replay only shows the person leaving.
+      // the post is not included, so the replay only shows the person leaving
       add({ at, kind, actor, post: null });
     }
   }
@@ -72,7 +71,7 @@ function postAt(start: number, post: PostNow, events: HiveEvent[]) {
   let replies = post.replyCount;
   let share = 1; // of the heat it has now
   const heat = (weight: number, at: number) => 2 ** (eventKey(weight, at) - post.hotKey);
-  for (const { kind, at, since = at } of events) {
+  for (const { kind, at, since = at, again } of events) {
     if (kind === "vote") {
       votes--;
       share -= heat(WEIGHT.vote, at);
@@ -82,7 +81,7 @@ function postAt(start: number, post: PostNow, events: HiveEvent[]) {
     } else if (kind === "reply") {
       replies--;
       share -= heat(WEIGHT.reply, at);
-    } else if (kind === "move") share -= heat(WEIGHT.move, at);
+    } else if (kind === "move" && !again) share -= heat(WEIGHT.move, at);
   }
   const coldest = eventKey(WEIGHT.post, post.createdAt); // as if nothing but posting had happened
   const hotKey = share > 0 ? Math.max(coldest, post.hotKey + Math.log2(share)) : coldest;
@@ -103,6 +102,14 @@ export function buildReplay(source: ReplaySource, start: number, end: number, li
     if (list) list.push(event);
     else byPost.set(event.post, [event]);
   }
+  // Anyone can open a replay, so it must not tell who voted for what. Votes name
+  // nobody: posts and replies are public, and a shared alias would give them away.
+  const aliases = new Map<string, string>();
+  const alias = ({ kind, actor }: HiveEvent) => {
+    if (kind === "vote" || kind === "unvote") return "";
+    if (!aliases.has(actor)) aliases.set(actor, String(aliases.size + 1));
+    return aliases.get(actor)!;
+  };
   return {
     start: {
       at: start,
@@ -110,7 +117,7 @@ export function buildReplay(source: ReplaySource, start: number, end: number, li
         .filter((post) => post.createdAt < start)
         .map((post) => postAt(start, post, byPost.get(post._id) ?? [])),
     },
-    events,
+    events: events.map((event) => ({ ...event, actor: alias(event) })),
     titles: Object.fromEntries(source.posts.map((post) => [post._id, post.title])),
     end,
   };

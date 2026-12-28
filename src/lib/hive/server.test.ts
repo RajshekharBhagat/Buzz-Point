@@ -253,14 +253,33 @@ describe("replay data", () => {
     expect(data.start.at).toBeGreaterThan(START);
   });
 
-  it("shows a repeated visit as leaving, so it adds no heat", () => {
+  it("shows a repeated visit, but it adds no heat", () => {
     const post = { _id: "p", title: "t", author: "a", createdAt: START - HOUR, hotKey: 0, upVotes: 0, replyCount: 0 };
     post.hotKey = addHeat(addHeat(null, WEIGHT.post, post.createdAt), WEIGHT.move, NOW - 3000);
     const line = (at: number, id: string | null, again = false): LogLine => ({ kind: "move", actor: "b", post: id, at, again });
     const source = { posts: [post], votes: [], replies: [] };
     const log = [line(NOW - 3000, "p"), line(NOW - 2000, null), line(NOW - 1000, "p", true)];
-    expect(endsAtStored({ ...source, log }).events).toHaveLength(2);
-    const { state } = play({ ...source, log: [line(NOW - 3000, "p"), line(NOW - 2000, "gone")] });
-    expect(state.seats.size).toBe(0);
+    expect(endsAtStored({ ...source, log }).events).toHaveLength(3);
+    const { state } = play({ ...source, log });
+    expect([...state.seats.values()]).toEqual(["p"]);
+    const later = play({ ...source, log: [line(NOW - 3000, "p"), line(NOW - 2000, "gone")] });
+    expect(later.state.seats.size).toBe(0);
+  });
+
+  it("does not tell who voted", () => {
+    const post = { _id: "p", title: "t", author: "a", createdAt: START - HOUR, hotKey: 0, upVotes: 0, replyCount: 0 };
+    post.hotKey = addHeat(addHeat(null, WEIGHT.post, post.createdAt), WEIGHT.move, NOW - 3000);
+    const { events } = buildReplay(
+      {
+        posts: [post],
+        votes: [{ actor: "secret-voter", post: "p", at: NOW - HOUR }],
+        replies: [{ actor: "secret-voter", post: "p", at: NOW - HOUR }],
+        log: [{ kind: "unvote", actor: "secret-voter", post: "p", at: NOW - 100, since: NOW - 200 }],
+      },
+      NOW - 24 * HOUR,
+      NOW
+    );
+    expect(JSON.stringify(events)).not.toContain("secret-voter");
+    expect(events.filter((e) => e.kind === "vote" || e.kind === "unvote").map((e) => e.actor)).toEqual(["", "", ""]);
   });
 });
