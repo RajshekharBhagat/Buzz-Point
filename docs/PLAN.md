@@ -6,7 +6,7 @@
 
 **Try the idea first:** open `prototype/index.html` in a browser. It has no server and uses made-up people.
 
-Work happens on the `hive-map` branch of both repos: `Buzz-Point` (web app) and `buzz-point-socket-server` (live server).
+Everything lives in this one repo and runs on Vercel. Work happens on the `hive-map` branch.
 
 ## What a visitor must get in 60 seconds
 
@@ -51,29 +51,39 @@ It is updated only when something happens to that post. MongoDB can index it, so
 ### Replay
 Send the state 24 hours ago plus that day's events. The browser plays them, with hourly snapshots so a time jump never starts from the beginning.
 
-### Live updates
-The live server groups changes and sends them four times a second, only to people with that Hive open. If the live server is asleep or down, the page still works from normal requests and shows sample activity.
+### Live updates, without a live server
+While a page is visible it asks the app "I'm here, what's new?": every 2 seconds in chat, every 10 seconds otherwise. The answer holds only what changed, plus who is online. A hidden tab stops asking. After a lost connection, the next question fetches whatever was missed.
+
+This replaced a separate Socket.IO server on Render, whose free plan sleeps and is slow to wake.
+
+| Option | Why not |
+|---|---|
+| Separate socket server | A second repo and host; the free one sleeps. |
+| WebSockets on Vercel | Free-plan connections close after 5 minutes, an idle open tab uses up the memory allowance, and sharing messages between instances needs Redis. |
+| Hosted service (Ably, Pusher) | Good, and the next step if 2 seconds ever feels slow. It would only say "something changed"; the same request would fetch it, so little code changes. |
+
+Cost: one open chat tab makes about 1,800 requests an hour. Vercel's free plan includes 1 million a month, so roughly 550 hours of open chat. Fine for a portfolio, wrong for a busy product.
 
 ## Phases
 
 Each phase ends with something that works and can be merged alone.
 
 ### Phase 1: make it safe and correct
-- [ ] Public feed no longer returns author emails
-- [ ] Image upload requires sign-in (it accepted anyone)
-- [ ] Link preview requires sign-in and refuses private network addresses
-- [ ] Every route checks its input
-- [ ] New usernames are not built from the email address
-- [ ] Accounts without a profile picture get a working session
-- [ ] Live-server tokens expire
-- [ ] Sign-up page works
-- [ ] Voting: a second simultaneous vote cannot count (needs the index in "Needs a decision")
-- [ ] Online count goes down when someone closes the tab
-- [ ] Chat shows names, not pieces of a database ID
-- [ ] Chat rejoins after a lost connection
-- [ ] Chat messages have a length limit and a rate limit
+- [x] Public feed no longer returns author emails
+- [x] Image upload requires sign-in (it accepted anyone)
+- [x] Link preview requires sign-in and refuses private network addresses
+- [x] Every route checks its input
+- [x] New usernames are not built from the email address
+- [x] Accounts without a profile picture get a working session
+- [x] Sign-up page works
+- [ ] Voting: a second simultaneous vote cannot count. The code and `scripts/unique-votes.mjs` are ready; the live database still needs the script run once.
+- [x] Online count goes down when someone leaves (within 25 seconds)
+- [x] Chat and online count run inside this app; the socket server is no longer used
+- [x] Chat shows names, not pieces of a database ID
+- [x] Chat catches up after a lost connection
+- [x] Chat messages have a length limit and a rate limit
 
-**Done when:** type check and build pass, and the live server passes a test with several connected users on a local database.
+**Checked:** type check, production build, 47 API checks and two real browsers chatting, all on a throwaway local database. A message reached the other person in about 2.5 seconds.
 
 ### Phase 2: the engine
 - [ ] `src/lib/hive/`: heat, ranking, snapshots and replay as plain functions with no React and no database
@@ -96,11 +106,11 @@ Each phase ends with something that works and can be merged alone.
 ### Phase 4: the map and guests
 - [ ] Map component using the Phase 2 engine, with the ranked list beside it
 - [ ] Guests: a signed cookie, a made-up name, a bee; can move and vote, with rate limits
-- [ ] Live presence and grouped updates from the live server
+- [ ] Bee positions in the same "what's new?" request
 - [ ] One sample Hive (`h/pixelart`) with labelled sample activity
 - [ ] Keyboard use, screen-reader route through the list, reduced motion
 
-**Done when:** two browsers see each other's bees move, and the page still works with the live server switched off.
+**Done when:** two browsers see each other's bees move, and the page still works, with sample activity, when that request fails.
 
 ### Phase 5: the memorable parts
 - [ ] Replay the day
@@ -110,19 +120,20 @@ Each phase ends with something that works and can be merged alone.
 **Done when:** all five points under "60 seconds" work on a phone and a laptop.
 
 ### Phase 6: portfolio
-- [ ] Load test of the real server; write down the real numbers
+- [ ] Load test of the real app; write down the real numbers
 - [ ] README with a picture, the idea and how to run it
 - [ ] Case study: "I rebuilt my student project", before and after
 - [ ] New cover, stills and film
 - [ ] Correct today's claims: not every route used Zod, and votes and the feed were not live
 
 ## Not doing
-Notifications, moderation tools, dark mode, AI summaries, several live servers with Redis, and the "All hives" world map. The prototype shows the world map; the real app will not have enough Hives to need it.
+Notifications, moderation tools, dark mode, AI summaries, WebSockets, Redis, and the "All hives" world map. The prototype shows the world map; the real app will not have enough Hives to need it.
 
 ## Needs a decision
-1. **Unique vote index on the live database.** It fails if duplicate votes already exist, so they have to be counted first and removed.
+1. **Unique vote index on the live database.** Run `scripts/unique-votes.mjs` to count duplicates (it changes nothing), then again with `--apply`.
 2. **Existing usernames** are the first part of people's email addresses. Renaming them breaks old `/u/...` links.
 3. **Preview deployments** may use the live database. Check this in Vercel before Phase 2 changes any data.
+4. **Render server and `buzz-point-socket-server` repo:** the current live site still uses them. Switch them off only after this branch is live.
 
 ## Rules while building
 - Never test against the live database. Use a local one with made-up people.
