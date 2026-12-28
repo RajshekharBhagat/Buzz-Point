@@ -1,133 +1,88 @@
 import { getAuthSession } from "@/lib/auth";
 import dbConnect from "@/lib/dbConnect";
-import { isId } from "@/lib/validators/id";
+import { changePost, logEvent } from "@/lib/hive/activity";
+import { WEIGHT } from "@/lib/hive/heat";
 import { PostVoteValidator } from "@/lib/validators/post";
 import PostModel from "@/models/Post.model";
 import VoteModel, { Vote } from "@/models/Vote.model";
-import { z } from "zod";
+import type { VoteState } from "../../../../types/vote";
 
+type SavedVote = Pick<Vote, "type" | "updatedAt"> & { _id: string };
+
+const heat = (at: Date) => ({ weight: WEIGHT.vote, at: at.getTime() });
+
+/**
+ * Voting the same way twice takes the vote back; voting the other way switches it.
+ * Every step only counts if the database confirms that this request made the
+ * change, so simultaneous clicks cannot count twice.
+ */
 export async function PATCH(req: Request) {
-    try {
-       const session = await getAuthSession();
-       if(!session) {
-            return new Response(
-               JSON.stringify({
-                  success: false,
-                  message: "Unauthorized Request",
-               }),
-               { status: 401 }
-            );
-         }
-         const body = await req.json();
-         const {postId,voteType} = PostVoteValidator.parse(body);
-         await dbConnect();
-         if(!(await PostModel.exists({_id: postId}))) {
-            return new Response(
-               JSON.stringify({
-                  success: false,
-                  message: "Post not found.",
-               }),
-               { status: 404 }
-            );
-         }
-        const existingVote = await VoteModel.findOne<Vote>({post: postId, user: session.user.id});
-        if(existingVote) {
-            if(existingVote.type === voteType) {
-                await VoteModel.deleteOne({_id: existingVote._id});
-                return new Response(
-                   JSON.stringify({
-                      success: true,
-                      message: "Vote removed.",
-                   }),
-                   { status: 200 }
-                );
-            } else {
-                existingVote.type = voteType;
-                await existingVote.save();
-                return new Response(
-                   JSON.stringify({
-                      success: true,
-                      message: "Vote updated",
-                   }),
-                   { status: 200 }
-                );
-            }
-        } else {
-            const newVote = new VoteModel({
-                post: postId,
-                user: session.user.id,
-                type: voteType,
-            });
-            await newVote.save();
-            return new Response(
-               JSON.stringify({
-                  success: true,
-                  message: "Vote Added.",
-               }),
-               { status: 200 }
-            );
-        }
-    } catch (error) {
-        // The same person voted twice at the same moment: the first vote counts.
-        if((error as { code?: number }).code === 11000) {
-            return new Response(
-               JSON.stringify({
-                  success: true,
-                  message: "Vote already counted.",
-               }),
-               { status: 200 }
-            );
-        }
-        console.error('There is an Error updating vote: ',error);
-        if(error instanceof z.ZodError) {
-            return new Response(
-               JSON.stringify({
-                  success: false,
-                  message: error.message,
-               }),
-               { status: 422 }
-            );
-        }
-    }
-    return new Response(
-       JSON.stringify({
-          success: false,
-          message: "Something went wrong. Please try again.",
-       }),
-       { status: 500 }
-    );
-}
+  const session = await getAuthSession();
+  if (!session?.user?.id) {
+    return Response.json({ success: false, message: "Unauthorized Request" }, { status: 401 });
+  }
+  const parsed = PostVoteValidator.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return Response.json({ success: false, message: "Invalid Input" }, { status: 422 });
+  }
+  const { postId, voteType } = parsed.data;
+  const user = session.user.id;
+  const up = voteType === "upVote";
 
-export async function GET(req: Request) {
-    try {
-        const url = new URL(req.url);
-        const postId = url.searchParams.get('postId');
-        if(!isId(postId)) {
-            return new Response(
-               JSON.stringify({
-                  success: false,
-                  message: "postId is required.",
-               }),
-               { status: 400 }
-            );
-        }
-        await dbConnect();
-        const votes = await VoteModel.find<Vote>({post: postId});
-        return new Response(
-           JSON.stringify({
-              success: true,
-              data:votes,
-           }),
-           { status: 200 }
-        );
-    } catch (error) {
-        console.error('Error fetching votes: ', error);
-        return new Response(
-           JSON.stringify({
-              success: false,
-              message: "Failed to Fetch Votes.",
-           }),
-           { status: 500 }
-        );
+  try {
+    await dbConnect();
+    const post = await PostModel.findById(postId).select("hive").lean<{ hive: string }>();
+    if (!post) {
+      return Response.json({ success: false, message: "Post not found." }, { status: 404 });
     }
+    const log = (kind: "vote" | "unvote", at: Date, since?: Date) =>
+      logEvent({ hive: post.hive, kind, actor: user, post: postId, at, ...(since && { since }) });
+
+    const existing = await VoteModel.findOne({ post: postId, user }).lean<SavedVote>();
+    if (!existing) {
+      try {
+        const vote = await VoteModel.create({ post: postId, user, type: voteType });
+        await changePost(postId, up ? { up: 1, warm: heat(vote.updatedAt) } : { down: 1 });
+        if (up) await log("vote", vote.updatedAt);
+      } catch (error) {
+        // another request from the same person was first, and that one counts
+        if ((error as { code?: number }).code !== 11000) throw error;
+      }
+    } else if (existing.type === voteType) {
+      const { deletedCount } = await VoteModel.deleteOne({ _id: existing._id, type: voteType });
+      if (deletedCount) {
+        await changePost(postId, up ? { up: -1, cool: heat(existing.updatedAt) } : { down: -1 });
+        if (up) await log("unvote", new Date(), existing.updatedAt);
+      }
+    } else {
+      const now = new Date();
+      const { modifiedCount } = await VoteModel.updateOne(
+        { _id: existing._id, type: existing.type },
+        { $set: { type: voteType, updatedAt: now } },
+        { timestamps: false }
+      );
+      if (modifiedCount) {
+        await changePost(
+          postId,
+          up ? { up: 1, down: -1, warm: heat(now) } : { up: -1, down: 1, cool: heat(existing.updatedAt) }
+        );
+        if (up) await log("vote", now);
+        else await log("unvote", now, existing.updatedAt);
+      }
+    }
+
+    const [counts, mine] = await Promise.all([
+      PostModel.findById(postId).select("upVotes downVotes").lean<{ upVotes?: number; downVotes?: number }>(),
+      VoteModel.findOne({ post: postId, user }).select("type").lean<Pick<Vote, "type">>(),
+    ]);
+    const data: VoteState = {
+      upVotes: counts?.upVotes ?? 0,
+      downVotes: counts?.downVotes ?? 0,
+      userVote: mine?.type ?? null,
+    };
+    return Response.json({ success: true, data });
+  } catch (error) {
+    console.error("Failed to vote: ", error);
+    return Response.json({ success: false, message: "Something went wrong. Please try again." }, { status: 500 });
+  }
 }

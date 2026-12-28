@@ -1,22 +1,20 @@
 import { getAuthSession } from "@/lib/auth";
 import dbConnect from "@/lib/dbConnect";
-import CommentModel from "@/models/Comment.model";
 import HiveModel from "@/models/Hives.model";
 import PostModel from "@/models/Post.model";
 import SavedPostModel, { SavedPost } from "@/models/SavedPost.model";
 import SubscriptionModel, { Subscription } from "@/models/Subscription.model";
 import UserModel from "@/models/User.model";
+import VoteModel, { Vote } from "@/models/Vote.model";
+import { afterCursor, cursorAfter, cursorSchema, sortBy } from "@/lib/hive/feed";
+import { Sort, SORTS } from "@/lib/hive/sorts";
+import { Types } from "mongoose";
 import { ZodError, z } from "zod";
 
 const querySchema = z.object({
-  limit: z
-    .string()
-    .nullable()
-    .transform((val) => Math.min(parseInt(val || "10"), 50)),
-  page: z
-    .string()
-    .nullable()
-    .transform((val) => Math.max(parseInt(val || "1"), 1)),
+  limit: z.coerce.number().int().min(1).max(50).catch(10),
+  sort: z.enum(SORTS).catch("hot"),
+  cursor: cursorSchema.nullable(),
   type: z
     .union([
       z.literal("feed"),
@@ -28,7 +26,6 @@ const querySchema = z.object({
     .default("feed"),
   hiveName: z.string().nullable().optional(),
   username: z.string().nullable().optional(),
-  fields: z.string().nullable().optional(),
 });
 
 export async function GET(req: Request) {
@@ -37,14 +34,14 @@ export async function GET(req: Request) {
     const url = new URL(req.url);
     const session = await getAuthSession();
 
-    const { limit, page, type, fields, hiveName, username } = querySchema.parse(
+    const { limit, sort, cursor, type, hiveName, username } = querySchema.parse(
       {
         limit: url.searchParams.get("limit"),
-        page: url.searchParams.get("page"),
-        type: url.searchParams.get("type"),
+        sort: url.searchParams.get("sort"),
+        cursor: url.searchParams.get("cursor"),
+        type: url.searchParams.get("type") ?? undefined,
         hiveName: url.searchParams.get("hiveName"),
         username: url.searchParams.get("username"),
-        fields: url.searchParams.get("fields"),
       }
     );
 
@@ -91,14 +88,13 @@ export async function GET(req: Request) {
             JSON.stringify({
               success: true,
               posts: [],
+              nextCursor: null,
             }),
             { status: 200 }
           );
         }
         whereClause._id = {
-          $in: [
-            ...savedPosts.map((savedPost) => savedPost.post._id.toString()),
-          ],
+          $in: savedPosts.map((savedPost) => savedPost.post),
         };
         break;
       case "user-posts":
@@ -130,10 +126,10 @@ export async function GET(req: Request) {
         if (session) {
           const followedCommunities =
             await SubscriptionModel.find<Subscription>({
-              user: session.user._id,
+              user: session.user.id,
             });
           const followedCommunitiesIds = followedCommunities.map((com) =>
-            com.hive.toString()
+            com.hive
           );
           if (followedCommunitiesIds.length > 0) {
             whereClause.hive = { $in: followedCommunitiesIds };
@@ -141,67 +137,36 @@ export async function GET(req: Request) {
         }
         break;
     }
-    let query = PostModel.find(whereClause);
+    // saved posts and profiles are always newest first
+    const order: Sort = type === "feed" || type === "hive" ? sort : "new";
+    const filter = cursor ? { $and: [whereClause, afterCursor(order, cursor)] } : whereClause;
 
-    const defaultFields = ["hive", "author"];
-    const fieldsToPopulate = fields ? fields.split(",") : defaultFields;
+    const found = await PostModel.find(filter)
+      .sort(sortBy(order))
+      .limit(limit + 1) // one extra tells us whether there is another page
+      .populate("hive", "_id name description")
+      .populate("author", "_id name username image")
+      .lean<(Record<string, unknown> & { _id: Types.ObjectId })[]>();
+    const page = found.slice(0, limit);
 
-    fieldsToPopulate.forEach((field) => {
-      switch (field.trim()) {
-        case "hive":
-          query = query.populate("hive", " _id name description");
-          break;
-        case "author":
-          query = query.populate("author", "_id name username image");
-          break;
-        case "comments":
-          //TODO:
-          break;
-      }
+    const myVotes = session
+      ? await VoteModel.find({ user: session.user.id, post: { $in: page.map((post) => post._id) } })
+          .select("post type")
+          .lean<Pick<Vote, "post" | "type">[]>()
+      : [];
+    const voteOn = new Map(myVotes.map((vote) => [String(vote.post), vote.type]));
+
+    return Response.json({
+      success: true,
+      posts: page.map((post) => ({
+        ...post,
+        upVotes: post.upVotes ?? 0,
+        downVotes: post.downVotes ?? 0,
+        replyCount: post.replyCount ?? 0,
+        userVote: voteOn.get(String(post._id)) ?? null,
+      })),
+      nextCursor: found.length > limit ? cursorAfter(order, page[page.length - 1]) : null,
     });
-
-    const posts = await query
-      .sort({ createdAt: -1 })
-      .limit(limit)
-      .skip((page - 1) * limit)
-      .lean();
-
-    // Get comment counts for all posts
-    const postIds = posts.map(post => post._id);
-    const commentCounts = await CommentModel.aggregate([
-      {
-        $match: {
-          post: { $in: postIds },
-          parentComment: null // Only count top-level comments
-        }
-      },
-      {
-        $group: {
-          _id: "$post",
-          count: { $sum: 1 }
-        }
-      }
-    ]);
-
-    // Create a map of postId to comment count
-    const commentCountMap = new Map<string, number>();
-    commentCounts.forEach(({ _id, count }) => {
-      commentCountMap.set(_id.toString(), count);
-    });
-
-    // Add comment count to each post
-    const postsWithCommentCount = posts.map((post: any) => ({
-      ...post,
-      commentCount: commentCountMap.get(post._id.toString()) || 0
-    }));
-
-    return new Response(
-      JSON.stringify({
-        success: true,
-        posts: postsWithCommentCount,
-      }),
-      { status: 200 }
-    );
   } catch (error) {
     console.log("Failed to fetch posts: ", error);
 

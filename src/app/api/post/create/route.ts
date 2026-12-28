@@ -1,6 +1,7 @@
 import { getAuthSession } from "@/lib/auth";
 import dbConnect from "@/lib/dbConnect";
 import { PostValidator } from "@/lib/validators/post";
+import { logEvent } from "@/lib/hive/activity";
 import PostModel from "@/models/Post.model";
 import SubscriptionModel from "@/models/Subscription.model";
 import { z } from "zod";
@@ -42,6 +43,7 @@ export async function POST(req: Request) {
             hive: hiveId,
         })
         await post.save();
+        await logEvent({hive: hiveId, kind: "post", actor: session.user.id, post: post._id, at: post.createdAt});
 
         return new Response(
            JSON.stringify({

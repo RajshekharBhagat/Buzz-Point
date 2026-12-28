@@ -1,6 +1,7 @@
 import mongoose, { Types, Schema, Document } from "mongoose";
 import './Comment.model'
 import './Hives.model'
+import { addHeat, WEIGHT } from "@/lib/hive/heat";
 import { User } from "./User.model";
 import { Comment } from "./Comment.model";
 import { Hive } from "./Hives.model";
@@ -29,6 +30,10 @@ export type PopulatedPost = {
     name: string;
   };
   comments: string[]; // ObjectIds as strings
+  upVotes: number;
+  downVotes: number;
+  replyCount: number;
+  userVote: "upVote" | "downVote" | null;
 }
 
 // Type for posts returned from API (JSON serialized)
@@ -49,7 +54,10 @@ export type ApiPost = {
     name: string;
   };
   comments: string[];
-  commentCount?: number;
+  upVotes: number;
+  downVotes: number;
+  replyCount: number;
+  userVote: "upVote" | "downVote" | null;
 }
 
 export interface Post extends Document {
@@ -61,6 +69,13 @@ export interface Post extends Document {
   hive: Types.ObjectId;
   author: Types.ObjectId;
   comments: Types.ObjectId[];
+  /** See src/lib/hive/heat.ts */
+  hotKey: number;
+  upVotes: number;
+  downVotes: number;
+  /** upVotes - downVotes */
+  score: number;
+  replyCount: number;
 }
 
 export const PostSchema = new Schema<Post>(
@@ -89,11 +104,26 @@ export const PostSchema = new Schema<Post>(
         ref: "Comment",
       },
     ],
+    hotKey: {
+      type: Number,
+      default: () => addHeat(null, WEIGHT.post, Date.now()),
+    },
+    upVotes: { type: Number, default: 0 },
+    downVotes: { type: Number, default: 0 },
+    score: { type: Number, default: 0 },
+    replyCount: { type: Number, default: 0 },
   },
   {
     timestamps: true,
   }
 );
+
+// one hive, and all hives, in each order
+for (const field of ["hotKey", "createdAt", "score"]) {
+  PostSchema.index({ hive: 1, [field]: -1, _id: -1 });
+  PostSchema.index({ [field]: -1, _id: -1 });
+}
+PostSchema.index({ author: 1, createdAt: -1, _id: -1 });
 
 const PostModel =
   mongoose.models.Post || mongoose.model<Post>("Post", PostSchema);

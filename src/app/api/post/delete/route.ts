@@ -1,7 +1,12 @@
 import { getAuthSession } from "@/lib/auth";
 import dbConnect from "@/lib/dbConnect";
 import { isId } from "@/lib/validators/id";
+import CommentModel from "@/models/Comment.model";
+import CommentLikeModel from "@/models/CommentLike.model";
+import EventModel from "@/models/Event.model";
 import PostModel from "@/models/Post.model";
+import SavedPostModel from "@/models/SavedPost.model";
+import VoteModel from "@/models/Vote.model";
 
 export async function DELETE(req: Request) {
   try {
@@ -74,7 +79,16 @@ export async function DELETE(req: Request) {
         }
       })
     );
-    await PostModel.findByIdAndDelete(postId, { new: true });
+    await PostModel.findByIdAndDelete(postId);
+    // nothing else can reach these any more
+    const commentIds = await CommentModel.find({ post: postId }).distinct("_id");
+    await Promise.all([
+      CommentLikeModel.deleteMany({ comment: { $in: commentIds } }),
+      CommentModel.deleteMany({ post: postId }),
+      VoteModel.deleteMany({ post: postId }),
+      SavedPostModel.deleteMany({ post: postId }),
+      EventModel.deleteMany({ post: postId }),
+    ]);
 
     return new Response(
       JSON.stringify({

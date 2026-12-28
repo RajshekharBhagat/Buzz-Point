@@ -21,7 +21,7 @@ const extra = groups.flatMap((g) => g.ids.slice(1)); // keep the newest vote
 console.log(`Database ${name} on ${host}: ${await votes.countDocuments()} votes, ${extra.length} duplicates`);
 if (apply) {
   if (extra.length) await votes.deleteMany({ _id: { $in: extra } });
-  await votes.createIndex({ user: 1, post: 1 }, { unique: true });
+  await votes.createIndex({ post: 1, user: 1 }, { unique: true });
   console.log(`Removed ${extra.length} duplicates and added the unique index`);
 } else {
   console.log("Nothing was changed. Run again with --apply to fix this.");

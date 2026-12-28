@@ -29,7 +29,8 @@ const VoteSchema = new Schema<Vote>({
 // The index is added by scripts/unique-votes.mjs, after old duplicates are removed.
 },{timestamps: true, autoIndex: false})
 
-VoteSchema.index({user: 1, post: 1},{unique: true});
+// post first, so all votes of a post can be found quickly too
+VoteSchema.index({post: 1, user: 1},{unique: true});
 
 const VoteModel = mongoose.models.Vote || mongoose.model<Vote>('Vote',VoteSchema);
 export default VoteModel;

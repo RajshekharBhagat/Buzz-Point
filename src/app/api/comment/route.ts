@@ -1,5 +1,7 @@
 import { getAuthSession } from "@/lib/auth";
 import dbConnect from "@/lib/dbConnect";
+import { changePost, logEvent } from "@/lib/hive/activity";
+import { WEIGHT } from "@/lib/hive/heat";
 import CommentModel, { Comment } from "@/models/Comment.model";
 import CommentLikeModel from "@/models/CommentLike.model";
 import PostModel from "@/models/Post.model";
@@ -309,6 +311,11 @@ export async function POST(req: Request) {
     });
 
     await comment.save();
+    const at: Date = comment.createdAt;
+    await Promise.all([
+      changePost(postId, { replies: 1, warm: { weight: WEIGHT.reply, at: at.getTime() } }),
+      logEvent({ hive: post.hive, kind: "reply", actor: session.user.id, post: postId, at }),
+    ]);
 
     const populatedComment = await CommentModel.findById(comment._id).populate("author", "_id name username image").lean();
     return new Response(JSON.stringify({

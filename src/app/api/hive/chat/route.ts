@@ -1,5 +1,6 @@
 import { getAuthSession } from "@/lib/auth";
 import dbConnect from "@/lib/dbConnect";
+import { logEvent } from "@/lib/hive/activity";
 import { isMember, withAuthors } from "@/lib/live";
 import { objectId } from "@/lib/validators/id";
 import MessageModel from "@/models/Message.model";
@@ -42,6 +43,7 @@ export async function POST(req: Request) {
       );
     }
     const saved = await MessageModel.create({ hive: hiveId, user: userId, content });
+    await logEvent({ hive: hiveId, kind: "chat", actor: userId, at: saved.createdAt });
     const [data] = await withAuthors([saved.toObject()]);
     return Response.json({ success: true, data }, { status: 201 });
   } catch (error) {
