@@ -1,13 +1,12 @@
 "use client";
 import { useSession } from "next-auth/react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import { useGetUserByUsername } from "@/hooks/useUser";
 import { userPath } from "@/lib/paths";
-import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import UserAvatar from "./UserAvatar";
+import ViewSwitch from "./ViewSwitch";
 
 interface UserHeaderProps {
   user: { username: string; name: string; image?: string };
@@ -56,24 +55,14 @@ const UserHeader = ({ user }: UserHeaderProps) => {
         </Button>
       </div>
       {isMe && (
-        <nav aria-label="Your pages" className="mt-5 flex gap-1">
-          {[
-            { label: "Your posts", href: path },
-            { label: "Saved posts", href: `${path}/saved` },
-          ].map(({ label, href }) => (
-            <Link
-              key={href}
-              href={href}
-              aria-current={pathname === href ? "page" : undefined}
-              className={cn(
-                "grid min-h-11 flex-1 place-items-center rounded-lg border-2 border-ink px-4 font-semibold sm:flex-none",
-                pathname === href ? "bg-ink text-white" : "hover:bg-white"
-              )}
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
+        <ViewSwitch
+          label="Your pages"
+          className="mt-5 w-fit bg-white"
+          views={[
+            { label: "Your posts", href: path, isCurrent: pathname === path },
+            { label: "Saved posts", href: `${path}/saved`, isCurrent: pathname === `${path}/saved` },
+          ]}
+        />
       )}
     </header>
   );

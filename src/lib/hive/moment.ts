@@ -1,6 +1,5 @@
-import type { MapView, ReplayData } from "../../../types/hive-map";
+import type { MapView } from "../../../types/hive-map";
 import { heatAt } from "./heat";
-import { emptyState, HiveEvent, HiveState } from "./replay";
 import type { Sort } from "./sorts";
 
 export const MAP_LIMIT = 40;
@@ -20,7 +19,7 @@ export type MomentPost = {
   voted: boolean;
 };
 
-/** The hive at one point in time. Live and replay both become this, so everything draws the same way. */
+/** What the map and the list beside it draw. */
 export type Moment = {
   at: number;
   posts: Map<string, MomentPost>;
@@ -30,8 +29,6 @@ export type Moment = {
   online: number;
   /** the heat that counts as warm, see warmth() */
   scale: number;
-  /** posts that do not exist yet at this time but have a place waiting on the map */
-  upcoming: string[];
 };
 
 const VALUE: Record<Sort, (p: MomentPost) => number> = {
@@ -82,7 +79,6 @@ export function liveMoment(view: MapView): Moment {
     seats,
     online: view.online,
     scale: heatScale(posts, hottest, view.now),
-    upcoming: [],
   };
 }
 
@@ -93,66 +89,7 @@ export const later = (moment: Moment, at: number): Moment => ({
   scale: heatScale(moment.posts, moment.hottest, at),
 });
 
-export const replayStart = (data: ReplayData): HiveState => ({
-  ...emptyState(data.start.at),
-  posts: new Map(data.start.posts.map(({ _id, ...post }) => [_id, post])),
-});
-
-/** Returns a function that turns a replay state into a moment. */
-export function pastMoments(data: ReplayData, live: Moment) {
-  const created = new Map<string, number>();
-  for (const e of data.events) if (e.kind === "post" && e.post) created.set(e.post, e.at);
-  const all = [...new Set([...data.start.posts.map((p) => p._id), ...created.keys()])];
-  // most posts do not change from one step to the next, so their objects are used again
-  const made = new Map<string, MomentPost>();
-
-  return (state: HiveState): Moment => {
-    const posts = new Map<string, MomentPost>();
-    for (const [id, p] of state.posts) {
-      const known = made.get(id);
-      if (known && known.hotKey === p.hotKey && known.votes === p.votes && known.replies === p.replies) {
-        posts.set(id, known);
-        continue;
-      }
-      const now = live.posts.get(id);
-      const post: MomentPost = {
-        ...p,
-        id,
-        title: data.titles[id] ?? now?.title ?? "Deleted post",
-        author: now?.author ?? null,
-        hive: now?.hive ?? null,
-        image: now?.image ?? null,
-        score: p.votes,
-        createdAt: created.get(id) ?? now?.createdAt ?? null,
-        voted: false,
-      };
-      made.set(id, post);
-      posts.set(id, post);
-    }
-    const hottest = rankPosts(posts, "hot");
-    return {
-      at: state.at,
-      posts,
-      hottest,
-      seats: new Map(state.seats),
-      online: state.seats.size,
-      scale: heatScale(posts, hottest, state.at),
-      upcoming: all.length <= MAP_LIMIT ? all.filter((id) => !posts.has(id)) : [],
-    };
-  };
-}
-
 export type News = { post: string | null; text: string };
-
-/** One line about an event. It never says who voted: votes are private. */
-export function describe(e: HiveEvent, title: string | undefined, name: string | undefined): string | null {
-  if (e.kind === "chat") return name ? `${name} wrote in the chat` : "New message in the chat";
-  if (!title || e.kind === "move" || e.kind === "unvote") return null;
-  const post = `“${title}”`;
-  if (e.kind === "post") return name ? `${name} posted ${post}` : `New post: ${post}`;
-  if (e.kind === "reply") return name ? `${name} replied to ${post}` : `${post} got a reply`;
-  return `${post} got an upvote`;
-}
 
 /** What happened between two live updates, newest posts first. */
 export function newsBetween(before: Moment, after: Moment): News[] {
@@ -166,27 +103,4 @@ export function newsBetween(before: Moment, after: Moment): News[] {
     else if (p.votes > old.votes) news.push({ post: id, text: `“${p.title}” got an upvote` });
   }
   return news;
-}
-
-/** Index of the first event after `moment`, in a list sorted oldest first. */
-export function firstAfter(events: readonly HiveEvent[], moment: number) {
-  let low = 0;
-  let high = events.length;
-  while (low < high) {
-    const mid = (low + high) >> 1;
-    if (events[mid].at <= moment) low = mid + 1;
-    else high = mid;
-  }
-  return low;
-}
-
-/** How much happened in each equal part of the day, from 0 to 1. */
-export function activityBars(events: readonly HiveEvent[], from: number, to: number, count = 48) {
-  const bars = new Array<number>(count).fill(0);
-  for (const e of events) {
-    const i = Math.floor(((e.at - from) / (to - from)) * count);
-    bars[Math.max(0, Math.min(count - 1, i))]++;
-  }
-  const most = Math.max(1, ...bars);
-  return bars.map((n) => n / most);
 }

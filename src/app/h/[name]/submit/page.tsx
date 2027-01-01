@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Editor from "@/components/Editor";
-import HiveCrumb from "@/components/HiveCrumb";
 import Notice from "@/components/Notice";
 import SignInLink from "@/components/SignInLink";
 import { getAuthSession } from "@/lib/auth";
@@ -14,10 +13,9 @@ const Page = async ({ params }: { params: Promise<{ name: string }> }) => {
   if (!hive) notFound();
   return (
     <>
-      <HiveCrumb hiveName={hive.name} />
       {session?.user ? (
         <>
-          <h1 className="mb-4 font-pixel text-[34px] leading-none sm:text-[44px]">New post</h1>
+          <h1 className="mb-3 mt-2 font-pixel text-[28px] leading-none sm:text-[34px]">New post</h1>
           <Editor hive={{ _id: hive._id, name: hive.name }} />
         </>
       ) : (

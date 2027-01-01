@@ -74,8 +74,7 @@ export class Comb {
   }
 
   update(moment: Moment, keep: string[], patches?: Patch[]) {
-    const ranked = moment.upcoming.length ? [...moment.hottest, ...moment.upcoming] : moment.hottest;
-    this.posts = this.choose(ranked, keep, patches);
+    this.posts = this.choose(moment.hottest, keep, patches);
     this.index.clear();
     this.posts.forEach((id, i) => {
       const post = id ? moment.posts.get(id) : undefined;
@@ -96,7 +95,7 @@ export class Comb {
     return i === undefined ? null : this.places[i];
   };
 
-  /** Every cell that holds a post, including posts that have not been written yet in a replay. A patch counts as a whole. */
+  /** Every cell that holds a post. A patch counts as a whole. */
   taken() {
     if (this.centres) return this.places.slice(0, this.hives.length * FLOWER.length);
     return this.places.filter((_, i) => this.posts[i]);

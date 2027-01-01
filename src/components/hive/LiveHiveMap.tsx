@@ -4,6 +4,8 @@ import { hivePath, postPath } from "@/lib/paths";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import AllHives from "../AllHives";
+import PlaceBar from "../PlaceBar";
 import { buttonVariants } from "../ui/button";
 import HiveMapView from "./HiveMapView";
 
@@ -19,7 +21,7 @@ export default function LiveHiveMap({ hiveName }: { hiveName: string | null }) {
   const router = useRouter();
   const pathname = usePathname();
   const openId = pathname.match(/\/post\/([a-f\d]{24})/i)?.[1] ?? null;
-  const { view, isLive, error, move, vote, loadReplay } = useHiveMap(hiveName, openId);
+  const { view, isLive, error, move, vote } = useHiveMap(hiveName, openId);
   const posts = view?.posts;
   const [from] = useState(left);
   useEffect(() => {
@@ -53,24 +55,20 @@ export default function LiveHiveMap({ hiveName }: { hiveName: string | null }) {
     [router, hiveName, openId, posts]
   );
 
+  const isWorld = hiveName === null;
   if (!view) {
     return (
-      <div className="grid h-full place-content-center px-6 text-center text-lg">
-        <p role="status">{error ?? "Opening the map"}</p>
+      <div className="flex h-full flex-col">
+        <PlaceBar title={isWorld ? "All hives" : `h/${hiveName}`} before={!isWorld && <AllHives onClick={leave} />}>
+          {error ? "Not open" : "Opening"}
+        </PlaceBar>
+        <div className="grid flex-1 place-content-center px-6 text-center text-lg">
+          <p role="status" className="rounded-lg bg-white px-5 py-3">{error ?? "Opening the map"}</p>
+        </div>
       </div>
     );
   }
-  if (!view.posts.length && !view.hives?.length) {
-    return (
-      <div className="grid h-full place-content-center justify-items-center gap-4 px-6 text-center">
-        <h2 className="font-pixel text-3xl">No posts here yet</h2>
-        <p>The first post becomes the first cell.</p>
-        <Link href={hiveName === null ? "/h/create" : `${hivePath(hiveName)}/submit`} className={buttonVariants()}>
-          {hiveName === null ? "Start a hive" : "Write the first post"}
-        </Link>
-      </div>
-    );
-  }
+  const isEmpty = !view.posts.length && !view.hives?.length;
   return (
     <div className="relative h-full">
       <HiveMapView
@@ -83,7 +81,17 @@ export default function LiveHiveMap({ hiveName }: { hiveName: string | null }) {
         onEnter={hiveName === null ? enter : undefined}
         onLeave={hiveName === null ? undefined : leave}
         from={from}
-        loadReplay={hiveName === null ? undefined : loadReplay}
+        empty={
+          isEmpty && (
+            <div className="grid justify-items-center gap-3 rounded-lg bg-white p-5 text-center sm:p-7">
+              <h2 className="font-pixel text-[28px] leading-none">{isWorld ? "No hives yet" : "No posts here yet"}</h2>
+              <p>{isWorld ? "The first hive can be yours." : "The first post becomes the first cell."}</p>
+              <Link href={isWorld ? "/h/create" : `${hivePath(hiveName)}/submit`} className={buttonVariants({ className: "pointer-events-auto" })}>
+                {isWorld ? "Start a hive" : "Write the first post"}
+              </Link>
+            </div>
+          )
+        }
       />
       {error && (
         <p role="alert" className="absolute left-4 top-20 rounded-md bg-ink px-4 py-3 text-sm text-white">

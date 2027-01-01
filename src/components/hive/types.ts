@@ -1,4 +1,4 @@
-import type { MapView, ReplayData } from "../../../types/hive-map";
+import type { MapView } from "../../../types/hive-map";
 import type { VoteType } from "../../../types/vote";
 
 export type HiveMapViewProps = {
@@ -15,6 +15,6 @@ export type HiveMapViewProps = {
   onLeave?(): void;
   /** the map you came from by zooming, see SceneData */
   from?: string | null;
-  /** left out where there is no replay */
-  loadReplay?(): Promise<ReplayData>;
+  /** shown over the honeycomb while there is nothing on it */
+  empty?: React.ReactNode;
 };

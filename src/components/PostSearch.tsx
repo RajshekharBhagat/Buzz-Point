@@ -43,7 +43,7 @@ const PostSearch = ({ value, onChange, placeholder }: PostSearchProps) => {
         aria-label={placeholder}
         placeholder={placeholder}
         autoComplete="off"
-        className="border-2 border-ink pl-10 [&::-webkit-search-cancel-button]:brightness-0"
+        className="pl-10 [&::-webkit-search-cancel-button]:brightness-0"
       />
     </form>
   );

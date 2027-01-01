@@ -16,10 +16,6 @@ export type SceneData = {
   podium: string[];
   selected: string | null;
   highlighted: string | null;
-  /** true while a replay plays: bees then fly faster */
-  fast: boolean;
-  /** true to show the whole hive, even where the cells become too small to read */
-  whole: boolean;
   /** given on the map of the hives */
   patches?: Patch[];
   /** the map you zoomed in or out from, so the camera can go on from there: a hive, or "" for the map of the hives */
@@ -34,6 +30,7 @@ export type Doors = {
   onLeave(): void;
 };
 
+const DOOR_MS = 4000;
 const PULSE_MS = 900;
 const MOST_PULSES = 12;
 // resting bees only bob by a pixel or two, which needs few frames
@@ -66,7 +63,8 @@ export class HiveScene {
   private fitted = 0;
   private readonly born = performance.now();
   private pull = 1;
-  private gone = false;
+  /** when a door was opened. If the next page never comes, the map works again after a while */
+  private goneAt = -Infinity;
   private fitZoom = 0;
 
   constructor(
@@ -100,8 +98,7 @@ export class HiveScene {
     if (!before) {
       this.fit();
       this.arrive();
-    } else if (data.whole !== before.whole && !data.selected) this.fit();
-    else if (data.selected !== before.selected) {
+    } else if (data.selected !== before.selected) {
       if (data.selected) this.goTo(data.selected);
       else this.fit();
     } else if (!this.touched && !data.selected && this.comb.taken().length !== this.fitted) this.fit();
@@ -161,10 +158,10 @@ export class HiveScene {
       { x: at.x - SQRT3 - 0.9, y: at.y - 2.35 },
       { x: at.x + SQRT3 + 0.9, y: at.y },
     ]);
-    this.camera.fit([...cells, ...around], this.data?.whole || isWorld, isWorld ? SMALLEST_IN_PATCH : undefined);
+    this.camera.fit([...cells, ...around], isWorld, isWorld ? SMALLEST_IN_PATCH : undefined);
     this.fitZoom = this.camera.target.zoom;
     this.pull = 1;
-    this.gone = false;
+    this.goneAt = -Infinity;
     this.wake();
   }
 
@@ -181,7 +178,8 @@ export class HiveScene {
   }
 
   zoom(factor: number, at?: Point) {
-    if (performance.now() - this.born < SETTLE_MS || this.gone) return;
+    const now = performance.now();
+    if (now - this.born < SETTLE_MS || now - this.goneAt < DOOR_MS) return;
     this.touched = true;
     const stuck = factor < 1 && this.camera.target.zoom <= this.camera.least + 0.01;
     this.camera.zoomBy(factor, at);
@@ -196,15 +194,16 @@ export class HiveScene {
     const aim = at ? { x: (at.x - cx) / zoom + x, y: (at.y - cy) / zoom + y } : { x, y };
     const patch = this.comb.patchAt(aim, true);
     if (!patch) return;
-    this.gone = true;
+    this.goneAt = performance.now();
     this.camera.goTo(patch.at);
     this.doors?.onEnter(patch.hive);
   }
 
   private tryLeaving(factor: number, stuck: boolean) {
     this.pull = stuck ? this.pull / factor : 1;
-    if (this.pull < PULL_TO_LEAVE || this.data?.whole || this.data?.selected) return;
-    this.gone = true;
+    if (this.pull < PULL_TO_LEAVE) return;
+    this.goneAt = performance.now();
+    this.pull = 1;
     this.doors?.onLeave();
   }
 
@@ -271,7 +270,7 @@ export class HiveScene {
     const ease = (ms: number) => (this.still ? 1 : 1 - Math.exp(-dt / ms));
     const gliding = this.camera.step(ease(170));
     const changing = this.comb.step(ease(170), this.data.moment);
-    const flying = this.swarm.step(ease(this.data.fast ? 160 : 420));
+    const flying = this.swarm.step(ease(420));
     this.draw(now);
     return gliding || changing || flying || this.pulses.size > 0;
   }

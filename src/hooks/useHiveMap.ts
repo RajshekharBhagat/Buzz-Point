@@ -3,7 +3,7 @@ import axios, { AxiosError } from "axios";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { mergeView, withSeat, withVotes } from "@/lib/hive/mapView";
 import type { ApiResponse } from "../../types/ApiResponse";
-import type { MapUpdate, MapView, ReplayData } from "../../types/hive-map";
+import type { MapUpdate, MapView } from "../../types/hive-map";
 import type { VoteState, VoteType } from "../../types/vote";
 import { updateCachedPosts } from "./use-post";
 import { nextVotes } from "./useVotes";
@@ -140,18 +140,6 @@ export function useHiveMap(hiveName: string | null, seat: string | null) {
     }
   }, [queryClient, read, change]);
 
-  const loadReplay = useCallback(() =>
-    queryClient.fetchQuery({
-      queryKey: ["hive-replay", hiveName],
-      queryFn: async () => {
-        const hive = read()?.hive?._id;
-        if (!hive) throw new Error("The map is not open yet");
-        const { data } = await axios.get<ApiResponse<ReplayData>>("/api/hive/replay", { params: { hiveId: hive } });
-        return data.data as ReplayData;
-      },
-      staleTime: 60_000,
-    }), [queryClient, hiveName, read]);
-
   return {
     view,
     // "paused" means the browser is offline and the next check is waiting
@@ -159,6 +147,5 @@ export function useHiveMap(hiveName: string | null, seat: string | null) {
     error: voteError ?? (map.error ? messageOf(map.error, "The live map can't be reached. Trying again.") : null),
     move,
     vote,
-    loadReplay,
   };
 }

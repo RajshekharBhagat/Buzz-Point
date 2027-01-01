@@ -49,8 +49,6 @@ export const CommentSchema = new Schema<Comment>(
 );
 
 CommentSchema.index({post: 1, parentComment: 1, createdAt: -1});
-// one day of replies, for replay
-CommentSchema.index({post: 1, createdAt: -1});
 CommentSchema.index({author: 1});
 
 

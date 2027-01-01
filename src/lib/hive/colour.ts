@@ -15,6 +15,9 @@ export function heatColour(warmth: number) {
   return `rgb(${a.map((value, j) => Math.round(value + (b[j] - value) * share)).join(" ")})`;
 }
 
+/** Ink on the lighter cells, white on the red ones. */
+export const textOnHeat = (warmth: number) => (warmth > 0.72 ? "#ffffff" : "#2b1205");
+
 export function heatWord(warmth: number) {
   if (warmth > 0.75) return "Hot";
   if (warmth > 0.4) return "Warm";

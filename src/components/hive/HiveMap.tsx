@@ -33,7 +33,7 @@ export default function HiveMap({ ref, area, label, onHover, onPick, onEnter, on
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<HiveScene | null>(null);
   const handlers = useRef({ onHover, onPick, onEnter, onLeave });
-  const { moment, me, names, podium, selected, highlighted, fast, whole, patches, from } = data;
+  const { moment, me, names, podium, selected, highlighted, patches, from } = data;
 
   useLayoutEffect(() => {
     handlers.current = { onHover, onPick, onEnter, onLeave };
@@ -92,8 +92,8 @@ export default function HiveMap({ ref, area, label, onHover, onPick, onEnter, on
   }, [area]);
 
   useLayoutEffect(() => {
-    sceneRef.current?.update({ moment, me, names, podium, selected, highlighted, fast, whole, patches, from });
-  }, [area, moment, me, names, podium, selected, highlighted, fast, whole, patches, from]);
+    sceneRef.current?.update({ moment, me, names, podium, selected, highlighted, patches, from });
+  }, [area, moment, me, names, podium, selected, highlighted, patches, from]);
 
   useImperativeHandle(ref, () => ({
     zoom: (factor) => sceneRef.current?.zoom(factor),

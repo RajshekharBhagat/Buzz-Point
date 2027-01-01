@@ -1,6 +1,6 @@
 import dbConnect from "@/lib/dbConnect";
 import { getOrCreateViewer } from "@/lib/guest";
-import { changePost, logEvent } from "@/lib/hive/activity";
+import { changePost } from "@/lib/hive/activity";
 import { WEIGHT } from "@/lib/hive/heat";
 import { guestMayVote } from "@/lib/limits";
 import { readJson } from "@/lib/readJson";
@@ -41,15 +41,12 @@ export async function PATCH(req: Request) {
         { status: 429 }
       );
     }
-    const log = (kind: "vote" | "unvote", at: Date, since?: Date) =>
-      logEvent({ hive: post.hive, kind, actor: user, post: postId, at, ...(since && { since }) });
 
     const existing = await VoteModel.findOne({ post: postId, user }).lean<SavedVote>();
     if (!existing) {
       try {
         const vote = await VoteModel.create({ post: postId, user, type: voteType });
         await changePost(postId, up ? { up: 1, warm: heat(vote.updatedAt) } : { down: 1 });
-        if (up) await log("vote", vote.updatedAt);
       } catch (error) {
         // another request from the same person was first, and that one counts
         if ((error as { code?: number }).code !== 11000) throw error;
@@ -62,7 +59,6 @@ export async function PATCH(req: Request) {
       });
       if (deletedCount) {
         await changePost(postId, up ? { up: -1, cool: heat(existing.updatedAt) } : { down: -1 });
-        if (up) await log("unvote", new Date(), existing.updatedAt);
       }
     } else {
       const now = new Date();
@@ -76,8 +72,6 @@ export async function PATCH(req: Request) {
           postId,
           up ? { up: 1, down: -1, warm: heat(now) } : { up: -1, down: 1, cool: heat(existing.updatedAt) }
         );
-        if (up) await log("vote", now);
-        else await log("unvote", now, existing.updatedAt);
       }
     }
 

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { MapBee } from "../../../types/hive-map";
-import { num, plural } from "@/lib/hive/words";
+import { num } from "@/lib/hive/words";
 import BeeIcon from "./BeeIcon";
 
 const MOST = 60;
@@ -59,7 +59,7 @@ export default function WhoIsHere({ online, me, bees, titleOf }: WhoIsHereProps)
           </ul>
           {online > listed.length && (
             <p className="px-2 py-1.5 text-sm text-soft">
-              {listed.length ? `and ${num(online - listed.length)} more` : `${plural(online, "person", "people")} at this time`}
+              and {num(online - listed.length)} more
             </p>
           )}
         </div>

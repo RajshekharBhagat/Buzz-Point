@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assignCells } from "./cells";
 import { addHeat, HALF_LIFE_MS, heatAt, removeHeat, warmth, WEIGHT } from "./heat";
-import { createReplay, emptyState, HiveEvent, HiveState } from "./replay";
 
 const NOW = Date.UTC(2026, 11, 28);
 const HOUR = 3_600_000;
@@ -50,61 +49,6 @@ describe("heat", () => {
     expect(warmth(old, NOW)).toBe(0);
     expect(heatAt(addHeat(old, WEIGHT.vote, NOW), NOW)).toBeCloseTo(WEIGHT.vote, 5);
     expect(warmth(addHeat(null, 1e6, NOW), NOW)).toBeLessThanOrEqual(1);
-  });
-});
-
-function randomDay(count: number) {
-  const r = random(7);
-  const events: HiveEvent[] = [];
-  const votes = new Map<string, number>();
-  for (let i = 0; i < 60; i++) events.push({ at: NOW + r() * 20 * HOUR, kind: "post", actor: "a0", post: `p${i}` });
-  const times = Array.from({ length: count }, () => NOW + r() * 24 * HOUR).sort((a, b) => a - b);
-  for (const at of times) {
-    const open = events.filter((e) => e.kind === "post" && e.at < at);
-    if (!open.length) continue;
-    const post = open[Math.floor(r() * open.length)].post!;
-    const actor = `a${Math.floor(r() * 40)}`;
-    const vote = `${actor}-${post}`;
-    const pick = r();
-    if (pick < 0.4) {
-      if (votes.has(vote)) {
-        events.push({ at, kind: "unvote", actor, post, since: votes.get(vote) });
-        votes.delete(vote);
-      } else {
-        events.push({ at, kind: "vote", actor, post });
-        votes.set(vote, at);
-      }
-    } else if (pick < 0.6) events.push({ at, kind: "reply", actor, post });
-    else if (pick < 0.7) events.push({ at, kind: "chat", actor });
-    else events.push({ at, kind: "move", actor, post: pick < 0.75 ? null : post });
-  }
-  return events;
-}
-
-const plain = (s: HiveState) => ({ ...s, posts: [...s.posts], seats: [...s.seats].sort() });
-
-describe("replay", () => {
-  const events = randomDay(3000);
-  const start = emptyState(NOW);
-
-  it("shows the same after any jump as after playing from the start", () => {
-    const jumping = createReplay(start, events);
-    const r = random(3);
-    for (let i = 0; i < 60; i++) {
-      const moment = NOW + r() * 25 * HOUR;
-      const fromStart = createReplay(start, events, Infinity);
-      expect(plain(jumping.at(moment))).toEqual(plain(fromStart.at(moment)));
-    }
-  });
-
-  it("does not depend on the order events arrive in, and leaves its input alone", () => {
-    const shuffled = [...events].reverse();
-    expect(createReplay(start, shuffled).at(NOW + 24 * HOUR).posts.size).toBe(60);
-    expect(start.posts.size).toBe(0);
-  });
-
-  it("handles a quiet hive", () => {
-    expect(createReplay(start, []).at(NOW + HOUR).posts.size).toBe(0);
   });
 });
 

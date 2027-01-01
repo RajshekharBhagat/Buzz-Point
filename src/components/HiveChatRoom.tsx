@@ -4,7 +4,6 @@ import { useSession } from "next-auth/react";
 import TextareaAutosize from "react-textarea-autosize";
 import { useGetHiveByName } from "@/hooks/use-hive";
 import { useHiveChat } from "@/hooks/useHiveLive";
-import HiveMembers from "./HiveMembers";
 import JoinButton from "./JoinButton";
 import MessageBox from "./MessageBox";
 import Notice from "./Notice";
@@ -62,15 +61,10 @@ export default function HiveChatroom({ hive }: HiveChatroomProps) {
   return (
     <div
       onKeyDown={(event) => event.key === "Escape" && picked.size > 0 && clear()}
-      className="flex h-[calc(100dvh-140px)] min-h-[380px] flex-col overflow-hidden rounded-lg bg-white"
+      className="flex h-[calc(100dvh-188px)] min-h-[380px] flex-col overflow-hidden rounded-lg bg-white"
     >
       <div className="border-b border-border px-4 py-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-          <h1 className="font-pixel text-[28px] leading-none">Chat</h1>
-          <p className="text-sm text-soft">
-            <HiveMembers hiveName={hive.name} />
-          </p>
-        </div>
+        <h1 className="font-pixel text-[28px] leading-none">Chat</h1>
         <p className="mt-1.5 text-[15px]">Good talk shouldn&apos;t scroll away. Pick messages and seal them into a post.</p>
       </div>
       {isLoading || !details ? (

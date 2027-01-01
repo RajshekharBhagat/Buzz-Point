@@ -3,10 +3,12 @@ import { memo, useRef, useState } from "react";
 import type { VoteType } from "../../../types/vote";
 import { warmth } from "@/lib/hive/heat";
 import type { Moment, MomentPost } from "@/lib/hive/moment";
-import { SORT_LABELS, Sort, SORTS } from "@/lib/hive/sorts";
-import { ago, num, plural } from "@/lib/hive/words";
+import type { Sort } from "@/lib/hive/sorts";
+import { ago, plural } from "@/lib/hive/words";
 import { cn } from "@/lib/utils";
-import { heatColour, textOnHeat } from "./canvas/hex";
+import HeatCell from "../HeatCell";
+import SortTabs from "../SortTabs";
+import VoteButton from "../VoteButton";
 
 const PAGE = 30;
 
@@ -18,13 +20,12 @@ type RowProps = {
   heat: number;
   age: string | null;
   active: boolean;
-  canVote: boolean;
   onHighlight(postId: string | null): void;
   onOpen(postId: string): void;
   onVote(postId: string, type: VoteType): void;
 };
 
-const Row = memo(function Row({ post, hive, place, heat, age, active, canVote, onHighlight, onOpen, onVote }: RowProps) {
+const Row = memo(function Row({ post, hive, place, heat, age, active, onHighlight, onOpen, onVote }: RowProps) {
   const facts = [hive, post.author, age, plural(post.replies, "reply", "replies")].filter(Boolean).join(", ");
   return (
     <li
@@ -37,32 +38,18 @@ const Row = memo(function Row({ post, hive, place, heat, age, active, canVote, o
         onClick={() => onOpen(post.id)}
         className="grid min-h-14 min-w-0 flex-1 grid-cols-[34px_1fr] items-center gap-x-2.5 rounded-md px-2 py-1.5 text-left focus-visible:-outline-offset-2"
       >
-        <span
-          aria-hidden
-          className="row-span-2 grid h-[38px] w-[34px] place-items-center text-sm font-bold [clip-path:polygon(50%_0,100%_25%,100%_75%,50%_100%,0_75%,0_25%)]"
-          style={{ background: heatColour(heat), color: textOnHeat(heat) }}
-        >
-          {place}
+        <span className="row-span-2">
+          <HeatCell warmth={heat} place={place} />
         </span>
         <span className="line-clamp-2 break-words font-semibold leading-tight">{post.title}</span>
         <span className="truncate text-[13px] text-soft">{facts}</span>
       </button>
-      <button
-        type="button"
-        aria-pressed={post.voted}
-        aria-label={`Upvote ${post.title}, ${plural(post.votes, "vote")}`}
-        disabled={!canVote}
+      <VoteButton
+        label={`Upvote ${post.title}, ${plural(post.score, "vote")}`}
+        count={post.score}
+        isOn={post.voted}
         onClick={() => onVote(post.id, "upVote")}
-        className={cn(
-          "grid h-12 w-12 shrink-0 place-content-center justify-items-center gap-1 rounded-md text-sm font-bold tabular-nums leading-none focus-visible:-outline-offset-2",
-          post.voted ? "bg-hot text-white" : "text-hot",
-          canVote && !post.voted && "hover:bg-tint",
-          !canVote && !post.voted && "text-soft"
-        )}
-      >
-        <span aria-hidden className="h-0 w-0 border-x-[7px] border-b-[10px] border-x-transparent border-b-current" />
-        {num(post.votes)}
-      </button>
+      />
     </li>
   );
 });
@@ -78,7 +65,6 @@ type RankedListProps = {
   hold(on: boolean): void;
   holdBriefly(): void;
   highlighted: string | null;
-  canVote: boolean;
   /** on small screens the list is a sheet that can be put away */
   isOpen: boolean;
   onToggle(): void;
@@ -89,7 +75,7 @@ type RankedListProps = {
 
 /** The posts next to the map. It says everything the map shows, so it is also the way in for screen readers. */
 export default function RankedList(props: RankedListProps) {
-  const { label, showHives, moment, order, sort, onSort, hold, holdBriefly, highlighted, canVote, isOpen, onToggle, onHighlight, onOpen, onVote } = props;
+  const { label, showHives, moment, order, sort, onSort, hold, holdBriefly, highlighted, isOpen, onToggle, onHighlight, onOpen, onVote } = props;
   const [count, setCount] = useState(PAGE);
   const listRef = useRef<HTMLOListElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -105,31 +91,19 @@ export default function RankedList(props: RankedListProps) {
     <section
       aria-label={label}
       className={cn(
-        "pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-t-lg bg-white lg:mb-4 lg:mr-4 lg:h-auto lg:w-[360px] lg:rounded-lg",
+        "pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-t-lg bg-white lg:mb-4 lg:mr-4 lg:h-auto lg:w-[400px] lg:rounded-lg",
         isOpen ? "h-[48%]" : "h-auto"
       )}
     >
       <div className="flex items-center gap-1 border-b border-border p-2">
-        <div role="group" aria-label="Order of posts" className="flex flex-1 gap-1">
-          {SORTS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={s === sort}
-              onClick={() => {
-                onSort(s);
-                setCount(PAGE);
-                scroller.current?.scrollTo({ top: 0 });
-              }}
-              className={cn(
-                "h-11 flex-1 rounded-md px-2 font-semibold",
-                s === sort ? "bg-ink text-white" : "hover:bg-tint"
-              )}
-            >
-              {SORT_LABELS[s]}
-            </button>
-          ))}
-        </div>
+        <SortTabs
+          value={sort}
+          onChange={(next) => {
+            onSort(next);
+            setCount(PAGE);
+            scroller.current?.scrollTo({ top: 0 });
+          }}
+        />
         <button
           type="button"
           aria-expanded={isOpen}
@@ -167,7 +141,6 @@ export default function RankedList(props: RankedListProps) {
               heat={Math.round(warmth(post.hotKey, moment.at, moment.scale) * 50) / 50}
               age={post.createdAt === null ? null : ago(post.createdAt, moment.at)}
               active={post.id === highlighted}
-              canVote={canVote}
               onHighlight={onHighlight}
               onOpen={onOpen}
               onVote={onVote}

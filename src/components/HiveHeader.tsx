@@ -1,49 +1,49 @@
+"use client";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { hivePath } from "@/lib/paths";
-import { cn } from "@/lib/utils";
+import AllHives from "./AllHives";
 import HiveMembers from "./HiveMembers";
 import JoinButton from "./JoinButton";
-import ViewSwitch from "./ViewSwitch";
+import PlaceBar from "./PlaceBar";
+import Toolbar from "./Toolbar";
 import { buttonVariants } from "./ui/button";
-
-export type HiveView = "list" | "map";
 
 interface HiveHeaderProps {
   hive: { _id: string; name: string };
-  view: HiveView;
+  isMap: boolean;
+  /** the list of posts, also while a post is open beside it */
+  isList: boolean;
 }
 
-const HiveHeader = ({ hive, view }: HiveHeaderProps) => {
+/** The top of every page of a hive. The map has its own line with the name, because its button zooms out. */
+const HiveHeader = ({ hive, isMap, isList }: HiveHeaderProps) => {
   const path = hivePath(hive.name);
-  const isMap = view === "map";
+  const isChat = usePathname().endsWith("/chatroom");
   return (
-    <header className={isMap ? "bg-white px-3 py-1.5 sm:px-4" : "mb-4"}>
-      {/* the map shows the name and the people itself, and needs the height */}
-      <div className={isMap ? "sr-only" : "flex items-start justify-between gap-3"}>
-        <div className="min-w-0">
-          <h1 className="font-pixel text-[34px] leading-none [overflow-wrap:anywhere] sm:text-[44px]">h/{hive.name}</h1>
-          <p className="mt-1.5">
-            <HiveMembers hiveName={hive.name} />
-          </p>
-        </div>
-        {!isMap && <JoinButton hiveId={hive._id} hiveName={hive.name} />}
-      </div>
-      <div className={cn("flex flex-wrap gap-2", !isMap && "mt-3")}>
-        <ViewSwitch
-          className={cn("flex-1 sm:flex-none", isMap ? "bg-tint" : "bg-white")}
-          views={[
-            { label: "Map", href: `${path}?view=map`, isCurrent: isMap },
-            { label: "List", href: path, isCurrent: !isMap },
-          ]}
-        />
-        <Link href={`${path}/chatroom`} className={buttonVariants({ variant: "secondary", className: "h-12 sm:ml-auto" })}>
-          Chat
-        </Link>
-        <Link href={`${path}/submit`} className={buttonVariants({ className: cn("h-12", isMap && "max-sm:hidden") })}>
+    <>
+      <Toolbar
+        views={[
+          { label: "Map", href: `${path}?view=map`, isCurrent: isMap },
+          { label: "List", href: path, isCurrent: isList },
+          { label: "Chat", href: `${path}/chatroom`, isCurrent: isChat },
+        ]}
+      >
+        <Link href={`${path}/submit`} className={buttonVariants({ className: "ml-auto h-12" })}>
           New post
         </Link>
-      </div>
-    </header>
+      </Toolbar>
+      {!isMap && (
+        <PlaceBar
+          as={isList ? "h1" : "p"}
+          title={isList ? `h/${hive.name}` : <Link href={path} className="hover:underline">h/{hive.name}</Link>}
+          before={<AllHives />}
+          after={<JoinButton hiveId={hive._id} hiveName={hive.name} />}
+        >
+          <HiveMembers hiveName={hive.name} />
+        </PlaceBar>
+      )}
+    </>
   );
 };
 

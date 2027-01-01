@@ -7,7 +7,10 @@ export function ago(then: number, now: number) {
   if (minutes < 1) return "just now";
   if (minutes < 60) return `${minutes} min ago`;
   if (minutes < 1440) return `${Math.floor(minutes / 60)} h ago`;
-  return `${plural(Math.floor(minutes / 1440), "day")} ago`;
+  const days = Math.floor(minutes / 1440);
+  if (days < 30) return `${plural(days, "day")} ago`;
+  if (days < 365) return `${plural(Math.floor(days / 30), "month")} ago`;
+  return `${plural(Math.floor(days / 365), "year")} ago`;
 }
 
 let format: Intl.DateTimeFormat | undefined;

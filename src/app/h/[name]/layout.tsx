@@ -19,7 +19,7 @@ const Layout = async ({ children, panel, params }: LayoutProps) => {
   const hive = await getHive((await params).name);
   if (!hive) notFound();
   return (
-    <HiveFrame panel={panel} about={<HiveAbout description={hive.description} createdAt={hive.createdAt} />}>
+    <HiveFrame hive={{ _id: String(hive._id), name: hive.name }} panel={panel} about={<HiveAbout description={hive.description} createdAt={hive.createdAt} />}>
       {children}
     </HiveFrame>
   );

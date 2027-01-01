@@ -3,9 +3,11 @@ import Image from "next/image";
 import Link from "next/link";
 import type { FeedPost } from "@/hooks/use-post";
 import { warmth } from "@/lib/hive/heat";
+import { plural } from "@/lib/hive/words";
 import { hivePath, postPath, userPath } from "@/lib/paths";
 import { previewOf } from "@/lib/postContent";
 import { cn } from "@/lib/utils";
+import HeatCell from "./HeatCell";
 import HeatMeter from "./HeatMeter";
 import PostOptions from "./PostOptions";
 import PostVote from "./PostVote";
@@ -16,6 +18,8 @@ export const postLinkId = (postId: string) => `post-link-${postId}`;
 interface PostRowProps {
   post: FeedPost;
   now: number;
+  /** its number in a ranked list */
+  place?: number;
   /** not needed inside a hive, where every post is from the same one */
   showHive: boolean;
   isOpen: boolean;
@@ -26,7 +30,7 @@ interface PostRowProps {
 // the title link covers the whole row; these stay clickable above it
 const above = "relative z-10";
 
-const PostRow = ({ post, now, showHive, isOpen, replace }: PostRowProps) => {
+const PostRow = ({ post, now, place, showHive, isOpen, replace }: PostRowProps) => {
   const { text, image } = previewOf(post.content);
   const hive = post.hive?.name;
   const author = post.author?.username;
@@ -40,36 +44,11 @@ const PostRow = ({ post, now, showHive, isOpen, replace }: PostRowProps) => {
         isOpen && "outline"
       )}
     >
-      <div className={cn(above, "w-14 shrink-0 py-3 pl-2 sm:w-[72px] sm:pl-3")}>
-        <PostVote
-          postId={post._id}
-          title={post.title}
-          warmth={warm}
-          upVotes={post.upVotes}
-          downVotes={post.downVotes}
-          userVote={post.userVote}
-        />
+      <div className="shrink-0 py-3 pl-3 sm:pl-4">
+        <HeatCell warmth={warm} place={place} />
       </div>
-      <div className="min-w-0 flex-1 py-3 pl-2 pr-3 sm:pr-4">
-        <div className="flex items-start justify-between gap-2">
-          <p className="flex min-w-0 flex-wrap items-center gap-x-2 pt-1 text-sm text-soft">
-            {showHive && hive && (
-              <Link href={hivePath(hive)} className={cn(above, "font-bold text-ink hover:underline")}>
-                h/{hive}
-              </Link>
-            )}
-            {author ? (
-              <Link href={userPath(author)} className={cn(above, "truncate hover:text-ink hover:underline")}>
-                {author}
-              </Link>
-            ) : (
-              <span>Someone who left</span>
-            )}
-            <TimeAgo date={post.createdAt} />
-          </p>
-          <PostOptions postId={post._id} href={href} author={post.author?._id} className={cn(above, "-mr-2 -mt-2")} />
-        </div>
-        <h2 className="text-[19px] font-bold leading-snug [overflow-wrap:anywhere]">
+      <div className="min-w-0 flex-1 py-3 pl-2.5">
+        <h2 className="text-lg font-bold leading-snug [overflow-wrap:anywhere]">
           <Link
             id={postLinkId(post._id)}
             href={href}
@@ -81,18 +60,37 @@ const PostRow = ({ post, now, showHive, isOpen, replace }: PostRowProps) => {
             {post.title}
           </Link>
         </h2>
-        {text && <p className="mt-1 line-clamp-2 [overflow-wrap:anywhere]">{text}</p>}
+        <p className="text-sm text-soft [overflow-wrap:anywhere]">
+          {showHive && hive && (
+            <>
+              <Link href={hivePath(hive)} className={cn(above, "hover:text-ink hover:underline")}>
+                h/{hive}
+              </Link>
+              ,{" "}
+            </>
+          )}
+          {author ? (
+            <Link href={userPath(author)} className={cn(above, "hover:text-ink hover:underline")}>
+              {author}
+            </Link>
+          ) : (
+            "Someone who left"
+          )}
+          , <TimeAgo date={post.createdAt} />, {plural(post.replyCount, "reply", "replies")}
+        </p>
+        {text && <p className="mt-1.5 line-clamp-2 [overflow-wrap:anywhere]">{text}</p>}
         {image && (
           <span className="relative mt-3 block aspect-video max-h-[300px] w-full overflow-hidden rounded-md bg-tint">
             <Image src={image} alt="" fill unoptimized className="object-cover" />
           </span>
         )}
-        <p className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-soft">
-          <span>
-            {post.replyCount} {post.replyCount === 1 ? "reply" : "replies"}
-          </span>
+        <div className="-mb-2 flex items-center justify-between text-sm text-soft">
           <HeatMeter warmth={warm} />
-        </p>
+          <PostOptions postId={post._id} href={href} author={post.author?._id} className={above} />
+        </div>
+      </div>
+      <div className={cn(above, "w-14 shrink-0 py-2 pl-1 sm:w-16 sm:pl-2")}>
+        <PostVote postId={post._id} title={post.title} upVotes={post.upVotes} downVotes={post.downVotes} userVote={post.userVote} />
       </div>
     </article>
   );

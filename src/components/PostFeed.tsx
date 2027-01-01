@@ -69,10 +69,11 @@ const PostFeed = ({ type = "feed", hiveName, username }: PostFeedProps) => {
     if (!posts.length) return <Notice title={EMPTY[type][0]}>{EMPTY[type][1]}</Notice>;
     return (
       <ol className="grid gap-2.5">
-        {posts.map((post) => (
+        {posts.map((post, i) => (
           <li key={post._id} className="min-w-0">
             <PostRow
               post={post}
+              place={isRanked ? i + 1 : undefined}
               now={now}
               showHive={type !== "hive"}
               isOpen={post._id === openPost}
@@ -87,9 +88,9 @@ const PostFeed = ({ type = "feed", hiveName, username }: PostFeedProps) => {
   return (
     <section aria-label="Posts" aria-busy={isLoading}>
       {isRanked && (
-        <div className="mb-3 flex flex-col gap-2 sm:flex-row">
-          <PostSearch value={q} onChange={setQ} placeholder={hiveName ? `Search h/${hiveName}` : "Search post titles"} />
+        <div className="mb-2.5 flex flex-col gap-2 rounded-lg bg-white p-2 sm:flex-row">
           <SortTabs value={sort} onChange={setSort} />
+          <PostSearch value={q} onChange={setQ} placeholder={hiveName ? `Search h/${hiveName}` : "Search post titles"} />
         </div>
       )}
       <p role="status" className={hasNew || (q && posts.length) ? "mb-3 font-semibold [overflow-wrap:anywhere]" : "sr-only"}>

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import HiveChatroom from "@/components/HiveChatRoom";
-import HiveCrumb from "@/components/HiveCrumb";
 import { getHive } from "../getHive";
 
 interface PageProps {
@@ -18,7 +17,6 @@ const Page = async ({ params }: PageProps) => {
   if (!hive) notFound();
   return (
     <>
-      <HiveCrumb hiveName={hive.name} />
       <HiveChatroom hive={{ _id: hive._id, name: hive.name }} />
     </>
   );

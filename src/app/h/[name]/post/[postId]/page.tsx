@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import CommentForm from "@/components/CommentForm";
 import CommentSection from "@/components/CommentSection";
-import HiveCrumb from "@/components/HiveCrumb";
 import PostDetail from "@/components/PostDetail";
 import { previewOf } from "@/lib/postContent";
 import { getPost } from "../../getPost";
@@ -24,7 +23,6 @@ const Page = async ({ params }: PageProps) => {
 
   return (
     <>
-      <HiveCrumb hiveName={post.hive.name} />
       <article className="rounded-lg bg-white p-4 sm:p-6">
         <PostDetail post={post} loadedAt={Date.now()} />
         <div className="my-5">

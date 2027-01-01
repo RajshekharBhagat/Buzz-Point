@@ -1,4 +1,3 @@
-import type { HiveEvent } from "../src/lib/hive/replay";
 import type { VoteState } from "./vote";
 
 /** A post as the map needs it. The full text comes from the post's own page. */
@@ -44,19 +43,6 @@ export type MapView = MapUpdate & {
   /** only on the map of the hives: the names of those on it, hottest first */
   hives?: string[];
   me: MapBee;
-};
-
-/** GET /api/hive/replay?hiveId=  The hive 24 hours ago, and everything since. */
-export type ReplayData = {
-  start: {
-    at: number;
-    posts: { _id: string; hotKey: number; votes: number; replies: number }[];
-  };
-  /** oldest first */
-  events: HiveEvent[];
-  /** titles of every post named above */
-  titles: Record<string, string>;
-  end: number;
 };
 
 /** POST /api/hive/seal  Turns chat messages into a post that credits everyone quoted. */

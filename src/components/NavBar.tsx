@@ -15,7 +15,7 @@ const NavBar = async () => {
       >
         Skip to content
       </a>
-      <nav aria-label="Main" className="mx-auto flex h-14 max-w-[1200px] items-center justify-between gap-3 px-3 sm:px-5">
+      <nav aria-label="Main" className="flex h-14 items-center justify-between gap-3 px-3 sm:px-4">
         <Link href="/" className="flex min-h-11 items-center gap-2.5 rounded-lg">
           <Hex colour="hsl(var(--wax))" className="h-10 w-9">
             <Bee name="hive" className="w-8" />

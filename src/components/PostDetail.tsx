@@ -83,7 +83,6 @@ const PostDetail = ({ post: loaded, loadedAt, titleId, onDeleted }: PostDetailPr
           layout="line"
           postId={post._id}
           title={post.title}
-          warmth={warm}
           upVotes={post.upVotes}
           downVotes={post.downVotes}
           userVote={post.userVote}

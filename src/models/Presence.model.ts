@@ -26,7 +26,7 @@ const presenceSchema = new Schema<Presence>({
 presenceSchema.index({ hive: 1, user: 1 }, { unique: true });
 // who is here now
 presenceSchema.index({ hive: 1, seenAt: -1 });
-// Kept a little longer than a replay, which needs to know when people left.
+// forgotten a day after they left
 presenceSchema.index({ seenAt: 1 }, { expireAfterSeconds: 25 * 60 * 60 });
 
 const PresenceModel =

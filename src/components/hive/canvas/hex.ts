@@ -70,20 +70,4 @@ export function neighbour(cells: { id: string; at: Point }[], from: Point, direc
   return best;
 }
 
-const STOPS: [number, [number, number, number]][] = [
-  [0, [245, 176, 8]],
-  [0.4, [255, 132, 38]],
-  [0.75, [232, 62, 62]],
-  [1, [205, 20, 72]],
-];
-
-export function heatColour(warmth: number) {
-  let i = 1;
-  while (i < 3 && warmth > STOPS[i][0]) i++;
-  const [a, from] = STOPS[i - 1];
-  const [b, to] = STOPS[i];
-  const k = Math.max(0, Math.min(1, (warmth - a) / (b - a)));
-  return `rgb(${from.map((v, j) => Math.round(v + (to[j] - v) * k)).join(" ")})`;
-}
-
-export const textOnHeat = (warmth: number) => (warmth > 0.72 ? "#ffffff" : INK);
+export { heatColour, textOnHeat } from "@/lib/hive/colour";

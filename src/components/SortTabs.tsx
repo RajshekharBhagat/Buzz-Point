@@ -7,18 +7,16 @@ interface SortTabsProps {
   onChange: (sort: Sort) => void;
 }
 
+/** On the white bar above the posts, beside the map and in the list. */
 const SortTabs = ({ value, onChange }: SortTabsProps) => (
-  <div role="group" aria-label="Order of posts" className="flex gap-1">
+  <div role="group" aria-label="Order of posts" className="flex flex-1 gap-1">
     {SORTS.map((sort) => (
       <button
         key={sort}
         type="button"
         aria-pressed={sort === value}
         onClick={() => onChange(sort)}
-        className={cn(
-          "h-11 min-w-[76px] flex-1 rounded-lg border-2 border-ink px-3 font-semibold transition-colors",
-          sort === value ? "bg-ink text-white" : "hover:bg-white"
-        )}
+        className={cn("h-11 flex-1 rounded-md px-2 font-semibold", sort === value ? "bg-ink text-white" : "hover:bg-tint")}
       >
         {SORT_LABELS[sort]}
       </button>

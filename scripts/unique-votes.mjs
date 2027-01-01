@@ -22,10 +22,9 @@ console.log(`Database ${name} on ${host}: ${await votes.countDocuments()} votes,
 if (apply) {
   if (extra.length) await votes.deleteMany({ _id: { $in: extra } });
   await votes.createIndex({ post: 1, user: 1 }, { unique: true });
-  await votes.createIndex({ post: 1, updatedAt: -1 }); // for replay
   console.log(`Removed ${extra.length} duplicates and added the indexes`);
 
-  // people who left are now kept for 25 hours, because replay shows them
+  // people who left are kept for 25 hours
   const db = mongoose.connection.db;
   if (await db.listCollections({ name: "presences" }).hasNext()) {
     const old = (await db.collection("presences").indexes()).find((i) => i.name === "seenAt_1");

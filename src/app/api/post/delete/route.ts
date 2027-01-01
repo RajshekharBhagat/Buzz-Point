@@ -4,7 +4,6 @@ import { uploadKey } from "@/lib/uploads";
 import { isId } from "@/lib/validators/id";
 import CommentModel from "@/models/Comment.model";
 import CommentLikeModel from "@/models/CommentLike.model";
-import EventModel from "@/models/Event.model";
 import PostModel from "@/models/Post.model";
 import SavedPostModel from "@/models/SavedPost.model";
 import VoteModel from "@/models/Vote.model";
@@ -88,7 +87,6 @@ export async function DELETE(req: Request) {
       CommentModel.deleteMany({ post: postId }),
       VoteModel.deleteMany({ post: postId }),
       SavedPostModel.deleteMany({ post: postId }),
-      EventModel.deleteMany({ post: postId }),
     ]);
     await deleteImages(imageUrls);
 

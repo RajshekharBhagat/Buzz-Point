@@ -4,7 +4,6 @@ import dbConnect from "@/lib/dbConnect";
 import HiveModel from "@/models/Hives.model";
 import PostModel from "@/models/Post.model";
 import SavedPostModel, { SavedPost } from "@/models/SavedPost.model";
-import SubscriptionModel, { Subscription } from "@/models/Subscription.model";
 import UserModel from "@/models/User.model";
 import VoteModel, { Vote } from "@/models/Vote.model";
 import { afterCursor, cursorAfter, cursorSchema, sortBy } from "@/lib/hive/feed";
@@ -125,21 +124,7 @@ export async function GET(req: Request) {
         }
         whereClause.author = targetUser._id;
         break;
-      case "feed":
-      default:
-        if (session) {
-          const followedCommunities =
-            await SubscriptionModel.find<Subscription>({
-              user: session.user.id,
-            });
-          const followedCommunitiesIds = followedCommunities.map((com) =>
-            com.hive
-          );
-          if (followedCommunitiesIds.length > 0) {
-            whereClause.hive = { $in: followedCommunitiesIds };
-          }
-        }
-        break;
+      // the feed has the posts of every hive, for members too: the list shows what the map shows
     }
     if (q) whereClause.title = titleFilter(q);
     // saved posts and profiles are always newest first

@@ -145,8 +145,12 @@ Notifications, moderation tools, dark mode, AI summaries, WebSockets, Redis, and
 - Every Hive is a patch of seven cells with its hottest posts and its name. A Hive keeps its place while the map is open.
 - Zooming into a patch opens that Hive. Zooming out past the edge, or the button "All hives", leads back.
 - At most 19 Hives: those with the hottest posts first, then the biggest. The others are reached through the list and search.
-- Cells show the first picture that was uploaded with a post, as a small copy made by Next.js.
-- The made-up Hive is now only test data, in `src/lib/hive/testing`.
+- Cells show the first picture that was uploaded with a post, as a small copy made by `/api/picture`. Next.js sends animations in full size, and one was 3 MB.
+
+## One frame for every view, and no replay
+- Map, list and chat share the same top, title line, side panel and rows, so switching views moves nothing. The shared parts are `Toolbar`, `PlaceBar`, `BesideList`, `HeatCell`, `VoteButton` and `SortTabs`.
+- The replay was removed: with few posts there was nothing to see, and it took the bottom of the map. Its activity log went with it. Lines already in the `events` collection delete themselves after 30 days. The code is in git before this change.
+- No dead ends: an empty Hive keeps its map, and zooming out leads back to all Hives also while a post is open. A map that is loading or failed still has the "All hives" button.
 
 ## Needs a decision
 1. **Existing usernames** are the first part of people's email addresses. Renaming them breaks old `/u/...` links.

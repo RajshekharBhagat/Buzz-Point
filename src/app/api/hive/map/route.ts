@@ -1,6 +1,6 @@
 import dbConnect from "@/lib/dbConnect";
 import { getOrCreateViewer, getViewer, Viewer } from "@/lib/guest";
-import { changePost, logEvent } from "@/lib/hive/activity";
+import { changePost } from "@/lib/hive/activity";
 import { WEIGHT } from "@/lib/hive/heat";
 import { loadMapPosts } from "@/lib/hive/mapPosts";
 import { loadWorld } from "@/lib/hive/world";
@@ -53,11 +53,9 @@ export async function GET(req: Request) {
 // one spelling per id, because ids are compared and counted
 const schema = z.object({ hiveId: objectId.toLowerCase(), post: objectId.toLowerCase().nullable() });
 
-/** Writes a move to the log. Opening a post also warms it a little, once per person. */
-async function recordMove(req: Request, viewer: Viewer, hiveId: string, post: string, at: Date) {
-  const first = await isFirstVisit(req, viewer, post);
-  if (first) await changePost(post, { warm: { weight: WEIGHT.move, at: at.getTime() } });
-  await logEvent({ hive: hiveId, kind: "move", actor: viewer.id, post, at, ...(!first && { again: true }) });
+/** Opening a post warms it a little, once per person. */
+async function countVisit(req: Request, viewer: Viewer, post: string, at: number) {
+  if (await isFirstVisit(req, viewer, post)) await changePost(post, { warm: { weight: WEIGHT.move, at } });
 }
 
 // "I'm here, on this cell. What's new?" An open map asks this every five seconds.
@@ -80,11 +78,7 @@ export async function POST(req: Request) {
       }
       const moves = await moveToCell(viewer, hiveId, post);
       if (moves.length && (await moveCounts(viewer))) {
-        for (const move of moves) {
-          const at = new Date(move.at);
-          if (move.post) await recordMove(req, viewer, hiveId, move.post, at);
-          else await logEvent({ hive: hiveId, kind: "move", actor: viewer.id, at });
-        }
+        for (const move of moves) if (move.post) await countVisit(req, viewer, move.post, move.at);
       }
     }
     const data = await loadMap(hiveId, viewer);

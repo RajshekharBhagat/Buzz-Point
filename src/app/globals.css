@@ -38,6 +38,8 @@
   }
   body {
     @apply bg-wax font-sans text-ink antialiased;
+    /* the same empty honeycomb that the maps are drawn on */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='114' height='198' fill='none' stroke='%23f0b20a' stroke-width='2'%3E%3Cpath d='M57 0 114 33V99L57 132 0 99V33ZM57 132V198'/%3E%3C/svg%3E");
     font-variant-ligatures: none;
   }
   :focus-visible {

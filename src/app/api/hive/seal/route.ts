@@ -1,6 +1,5 @@
 import dbConnect from "@/lib/dbConnect";
 import { getViewer } from "@/lib/guest";
-import { logEvent } from "@/lib/hive/activity";
 import { sealedContent, sealId } from "@/lib/hive/seal";
 import { isMember, withAuthors } from "@/lib/live";
 import { readJson } from "@/lib/readJson";
@@ -43,14 +42,13 @@ export async function POST(req: Request) {
     }));
     const data: SealResult = { postId: sealId(viewer.id, hiveId, title, messageIds) };
     try {
-      const post = await PostModel.create({
+      await PostModel.create({
         _id: data.postId,
         title,
         content: sealedContent(quotes, Date.now()),
         author: viewer.id,
         hive: hiveId,
       });
-      await logEvent({ hive: hiveId, kind: "post", actor: viewer.id, post: post._id, at: post.createdAt });
     } catch (error) {
       if ((error as { code?: number }).code !== 11000) throw error;
       return Response.json({ success: true, data }); // the button was pressed twice

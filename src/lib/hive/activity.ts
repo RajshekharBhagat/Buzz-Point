@@ -1,5 +1,4 @@
 import type { PipelineStage, Types } from "mongoose";
-import EventModel, { ActivityEvent } from "@/models/Event.model";
 import PostModel from "@/models/Post.model";
 import { eventKey, HALF_LIFE_MS, WEIGHT } from "./heat";
 
@@ -98,13 +97,4 @@ export async function changePost(postId: Id, change: Change) {
     }
   }
   return update({});
-}
-
-/** Writes to the activity log. Losing a line only affects replay, so it never fails the request. */
-export async function logEvent(event: { [K in keyof ActivityEvent]: ActivityEvent[K] | string }) {
-  try {
-    await EventModel.create(event);
-  } catch (error) {
-    console.error("Failed to log activity: ", error);
-  }
 }
