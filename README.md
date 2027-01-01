@@ -1,36 +1,67 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BuzzPoint
 
-## Getting Started
+**A community you can watch being alive.** Every post is a cell in a honeycomb, every person is a bee, and every vote or reply heats a cell up.
 
-First, run the development server:
+[Open the demo hive](https://buzz-point.vercel.app/demo), no sign-in needed. Its people are made up and labelled as sample activity.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+![The hive map: posts as honeycomb cells, with the ranked list beside it](docs/map.webp)
+
+## What you can do
+
+- **See what is happening.** The map shows the 40 warmest posts of a hive and the people on them.
+- **Read it the normal way.** Hot, New and Top, search, and an endless list. On every screen size.
+- **Replay the day.** The last 24 hours in 20 seconds, or drag to any moment.
+- **Seal a chat into a post.** Pick the good messages, and everyone quoted gets the credit.
+- **Join in as a guest.** Visitors get a made-up name and can move around and vote.
+
+![Replaying the day: an earlier moment, with fewer cells](docs/replay.webp)
+
+## How it works
+
+**Heat in one number.** A post's heat halves every 2.5 hours. Because everything cools at the same rate, the order of posts never changes just because time passes. So each post stores one sort key that only changes when something happens to it, and the database can index it:
+
+```
+hotKey = log2(heat at time t) + t / 2.5 hours
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+There is no job that recalculates scores. See [`src/lib/hive/heat.ts`](src/lib/hive/heat.ts).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+**Replay that can jump.** The browser gets the hive as it was 24 hours ago and everything since. It keeps a copy of every hour, so a jump replays a short stretch and never the whole day. A test checks that jumping gives the same result as playing from the start. See [`src/lib/hive/replay.ts`](src/lib/hive/replay.ts).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+**Live without a live server.** The first version had a separate Socket.IO server. Now an open page asks "I'm here, what's new?": every 2 seconds in chat and every 5 on the map, and never in a hidden tab. That suits a small site on serverless hosting. A busy product should use a push service instead.
 
-## Learn More
+**Votes that count once.** One vote per person per post is a rule in the database, and counts change in a single step, so simultaneous clicks cannot break them.
 
-To learn more about Next.js, take a look at the following resources:
+The plan, the decisions and what was left out are in [`docs/PLAN.md`](docs/PLAN.md).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Measured
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| What | Result | Where |
+|---|---|---|
+| Posts read to find a page of 10 | 11 of 3,000 | local MongoDB |
+| One page of the feed, 3,000 posts | 11 ms median | production build, local MongoDB |
+| Map with 3,000 sample posts and 2,400 people | 135 to 144 fps | development build, desktop Chrome, 144 Hz screen |
+| Replay jump, until it is on screen | 13 ms median, 26 ms worst | same |
 
-## Deploy on Vercel
+## Built with
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Next.js 15, React 19, TypeScript, MongoDB with Mongoose, NextAuth, React Query, EditorJS, UploadThing, Tailwind CSS and Vitest. The map is drawn on a plain canvas, without a graphics library.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Run it
+
+You need Node 22 and a MongoDB database. Create a `.env` file:
+
+```
+MONGODB_URI=
+NEXTAUTH_SECRET=
+NEXTAUTH_URL=http://localhost:3000
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+UPLOADTHING_TOKEN=
+```
+
+```bash
+npm install
+npm run dev
+npm test
+```

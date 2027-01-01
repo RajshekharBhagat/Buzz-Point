@@ -30,7 +30,7 @@ export default function DemoChat({ onClose, onSeal }: Props) {
       onClose={onClose}
       footer={
         chosen.size > 0 && (
-          <form onSubmit={seal} className="grid gap-2 bg-wax p-3">
+          <form onSubmit={seal} className="grid gap-2 bg-ink p-3 text-white">
             <label htmlFor="seal-title" className="font-semibold">
               {chosen.size === 1 ? "1 message chosen" : `${chosen.size} messages chosen`}
             </label>
@@ -43,7 +43,7 @@ export default function DemoChat({ onClose, onSeal }: Props) {
               maxLength={60}
               required
               autoComplete="off"
-              className="h-11 rounded-md border border-ink bg-white px-3"
+              className="h-11 rounded-md bg-white px-3 text-ink focus-visible:outline-wax"
             />
             <button className="h-11 rounded-md bg-hot font-semibold text-white">Seal into a cell</button>
           </form>
