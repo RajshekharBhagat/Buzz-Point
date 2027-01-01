@@ -26,17 +26,19 @@ type HiveMapProps = SceneData & {
   onEnter?(hive: string): void;
   /** you zoomed out of the hive */
   onLeave?(): void;
+  /** you may go to this map soon: a hive, or "" for the map of the hives */
+  onNear?(map: string): void;
 };
 
 /** The canvas. It fills its nearest positioned parent; everything it shows comes in as props. */
-export default function HiveMap({ ref, area, label, onHover, onPick, onEnter, onLeave, ...data }: HiveMapProps) {
+export default function HiveMap({ ref, area, label, onHover, onPick, onEnter, onLeave, onNear, ...data }: HiveMapProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<HiveScene | null>(null);
-  const handlers = useRef({ onHover, onPick, onEnter, onLeave });
+  const handlers = useRef({ onHover, onPick, onEnter, onLeave, onNear });
   const { moment, me, names, podium, selected, highlighted, patches, from } = data;
 
   useLayoutEffect(() => {
-    handlers.current = { onHover, onPick, onEnter, onLeave };
+    handlers.current = { onHover, onPick, onEnter, onLeave, onNear };
   });
 
   useLayoutEffect(() => {
@@ -45,6 +47,7 @@ export default function HiveMap({ ref, area, label, onHover, onPick, onEnter, on
     const scene = (sceneRef.current = new HiveScene(canvas, {
       onEnter: (hive) => handlers.current.onEnter?.(hive),
       onLeave: () => handlers.current.onLeave?.(),
+      onNear: (map) => handlers.current.onNear?.(map),
     }));
 
     const resize = () => {

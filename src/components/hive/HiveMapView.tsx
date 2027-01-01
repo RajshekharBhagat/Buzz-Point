@@ -25,7 +25,7 @@ export default function HiveMapView(props: HiveMapViewProps) {
   return <Hive key={props.view.hive?._id ?? "all"} {...props} />;
 }
 
-function Hive({ view, isLive, selectedId = null, onMove, onOpen, onVote, onEnter, onLeave, from = null, empty }: HiveMapViewProps) {
+function Hive({ view, isLive, selectedId = null, onMove, onOpen, onVote, onEnter, onLeave, onNear, from = null, empty }: HiveMapViewProps) {
   const map = useRef<HiveMapHandle>(null);
   const [area, setArea] = useState<HTMLDivElement | null>(null);
   const hint = useId();
@@ -109,7 +109,7 @@ function Hive({ view, isLive, selectedId = null, onMove, onOpen, onVote, onEnter
   const status = isLive ? null : "Not updating right now";
 
   return (
-    <div className="pointer-events-none relative isolate flex h-full min-h-[34rem] w-full flex-col overflow-hidden bg-wax text-ink">
+    <div className="pointer-events-none relative isolate flex h-full w-full flex-col overflow-hidden bg-wax text-ink">
       <HiveMap
         ref={map}
         area={area}
@@ -130,6 +130,7 @@ function Hive({ view, isLive, selectedId = null, onMove, onOpen, onVote, onEnter
         from={from}
         onEnter={onEnter}
         onLeave={onLeave}
+        onNear={onNear}
       />
       <PlaceBar
         title={name}

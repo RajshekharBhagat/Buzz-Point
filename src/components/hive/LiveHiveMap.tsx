@@ -1,9 +1,10 @@
 "use client";
-import { useHiveMap } from "@/hooks/useHiveMap";
+import { loadMapAhead, useHiveMap } from "@/hooks/useHiveMap";
 import { hivePath, postPath } from "@/lib/paths";
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import AllHives from "../AllHives";
 import PlaceBar from "../PlaceBar";
 import { buttonVariants } from "../ui/button";
@@ -11,6 +12,16 @@ import HiveMapView from "./HiveMapView";
 
 /** The map that was left by zooming: a hive, or "" for the map of the hives. The next map goes on from there. */
 let left: string | null = null;
+
+// moving the mouse across a hive is not yet a wish to go there
+const NEAR_MS = 80;
+
+const MAP = "?view=map";
+/**
+ * Plain "/" cannot be loaded ahead once it was visited: the router keeps its old copy, and then asks again on the way.
+ * So the map of the hives is opened with MAP too, which is taken off the address afterwards.
+ */
+const mapPath = (hive: string) => (hive ? hivePath(hive) : "/") + MAP;
 
 /**
  * The live map of one hive, or of all hives when `hiveName` is null.
@@ -26,18 +37,38 @@ export default function LiveHiveMap({ hiveName }: { hiveName: string | null }) {
   const [from] = useState(left);
   useEffect(() => {
     left = null;
-  }, []);
+    if (hiveName === null && window.location.search === MAP) window.history.replaceState(null, "", "/");
+  }, [hiveName]);
+
+  const queryClient = useQueryClient();
+  const nearTimer = useRef(0);
+  const near = useCallback(
+    (map: string) => {
+      clearTimeout(nearTimer.current);
+      nearTimer.current = window.setTimeout(() => {
+        router.prefetch(mapPath(map));
+        void loadMapAhead(queryClient, map || null);
+      }, NEAR_MS);
+    },
+    [router, queryClient]
+  );
+  useEffect(() => () => clearTimeout(nearTimer.current), []);
+  // from a hive there is only one way out
+  const isOpen = view !== undefined;
+  useEffect(() => {
+    if (isOpen && hiveName !== null) near("");
+  }, [isOpen, hiveName, near]);
 
   const enter = useCallback(
     (hive: string) => {
       left = "";
-      router.push(`${hivePath(hive)}?view=map`);
+      router.push(mapPath(hive));
     },
     [router]
   );
   const leave = useCallback(() => {
     left = hiveName;
-    router.push("/");
+    router.push(mapPath(""));
   }, [router, hiveName]);
 
   const open = useCallback(
@@ -47,7 +78,7 @@ export default function LiveHiveMap({ hiveName }: { hiveName: string | null }) {
         if (hive) router.push(postPath(hive, postId));
         return;
       }
-      const path = `${postPath(hiveName, postId)}?view=map`;
+      const path = `${postPath(hiveName, postId)}${MAP}`;
       // one step back always closes the post, however many were opened
       if (openId) router.replace(path, { scroll: false });
       else router.push(path, { scroll: false });
@@ -80,6 +111,7 @@ export default function LiveHiveMap({ hiveName }: { hiveName: string | null }) {
         onVote={vote}
         onEnter={hiveName === null ? enter : undefined}
         onLeave={hiveName === null ? undefined : leave}
+        onNear={near}
         from={from}
         empty={
           isEmpty && (

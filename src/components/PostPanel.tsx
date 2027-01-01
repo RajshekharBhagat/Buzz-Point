@@ -43,7 +43,8 @@ const PostPanel = ({ post, loadedAt }: { post: FeedPost | null; loadedAt: number
       </div>
       {post ? (
         <>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
+          {/* relative: it also holds the hidden labels in there, which would make the page taller */}
+          <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
             <PostDetail post={post} loadedAt={loadedAt} titleId={titleId} onDeleted={() => router.back()} />
             <div className="mt-6">
               <CommentSection postId={post._id} />

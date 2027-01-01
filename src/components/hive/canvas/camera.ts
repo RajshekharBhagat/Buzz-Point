@@ -5,6 +5,7 @@ type Lens = { x: number; y: number; zoom: number; cx: number; cy: number };
 
 const SMALLEST = 24;
 const MAX_ZOOM = 420;
+const CLOSEST_FIT = 130;
 const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v));
 
 /** `now` is what is on screen and glides towards `aim`. Zoom is the radius of a cell in pixels. */
@@ -49,8 +50,9 @@ export class Camera {
     const zoom = Math.min(this.room.w / (right - left), this.room.h / (bottom - top));
     this.aim.x = (left + right) / 2;
     this.aim.y = (top + bottom) / 2;
-    this.aim.zoom = clamp(zoom, whole ? smallest : this.room.w <= 700 ? 60 : 46, 130);
-    this.least = clamp(zoom * 0.8, smallest, 60);
+    this.aim.zoom = clamp(zoom, whole ? smallest : this.room.w <= 700 ? 60 : 46, CLOSEST_FIT);
+    // one cell, or none, would otherwise take many turns of the wheel to leave
+    this.least = clamp(Math.min(zoom, CLOSEST_FIT) * 0.8, smallest, CLOSEST_FIT);
     this.reach = { x: Math.max(10, -left, right), y: Math.max(9, -top, bottom) };
   }
 

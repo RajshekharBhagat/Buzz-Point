@@ -13,6 +13,8 @@ export type HiveMapViewProps = {
   onEnter?(hive: string): void;
   /** in a hive: back to the map of the hives */
   onLeave?(): void;
+  /** you may go to this map soon: a hive, or "" for the map of the hives */
+  onNear?(map: string): void;
   /** the map you came from by zooming, see SceneData */
   from?: string | null;
   /** shown over the honeycomb while there is nothing on it */

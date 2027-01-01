@@ -61,9 +61,10 @@ export default function HiveChatroom({ hive }: HiveChatroomProps) {
   return (
     <div
       onKeyDown={(event) => event.key === "Escape" && picked.size > 0 && clear()}
-      className="flex h-[calc(100dvh-188px)] min-h-[380px] flex-col overflow-hidden rounded-lg bg-white"
+      className="flex h-full flex-col overflow-hidden rounded-lg bg-white"
     >
-      <div className="border-b border-border px-4 py-3">
+      {/* a short window keeps its room for the messages */}
+      <div className="border-b border-border px-4 py-3 [@media(max-height:600px)]:sr-only">
         <h1 className="font-pixel text-[28px] leading-none">Chat</h1>
         <p className="mt-1.5 text-[15px]">Good talk shouldn&apos;t scroll away. Pick messages and seal them into a post.</p>
       </div>

@@ -2,7 +2,8 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMediaQuery } from "@mantine/hooks";
 import { usePathname, useRouter, useSearchParams, useSelectedLayoutSegment } from "next/navigation";
-import { frame, main, side } from "./BesideList";
+import { cn } from "@/lib/utils";
+import { fill, frame, main, side } from "./BesideList";
 import HiveHeader from "./HiveHeader";
 
 interface HiveFrameProps {
@@ -28,11 +29,12 @@ const HiveFrame = ({ hive, children, panel, about }: HiveFrameProps) => {
   // /h/name is the hive itself; chat, a new post and a post opened by its link are pages of their own
   const isHive = isOpen || !pathname.split("/")[3];
   const isMap = useSearchParams().get("view") === "map" && isHive;
+  const isChat = pathname.split("/")[3] === "chatroom";
 
   return (
-    <div className={isMap ? "relative flex h-[calc(100dvh-3.5rem)] min-h-[38rem] flex-col" : undefined}>
+    <div className={isMap || isChat ? fill : undefined}>
       <HiveHeader hive={hive} isMap={isMap} isList={isHive && !isMap} />
-      <div className={isMap ? "contents" : frame}>
+      <div className={isMap ? "contents" : cn(frame, isChat && "min-h-0 flex-1 grid-rows-[minmax(0,1fr)]")}>
         <div className={isMap ? "min-h-0 flex-1" : main}>{children}</div>
         <aside
           aria-label={isOpen ? "Open post" : "About this hive"}
@@ -44,7 +46,7 @@ const HiveFrame = ({ hive, children, panel, about }: HiveFrameProps) => {
           }
         >
           {isOpen && isWide ? (
-            <div className={`overflow-hidden rounded-lg bg-white ${isMap ? "h-full" : "h-[calc(100dvh-148px)]"}`}>{panel}</div>
+            <div className={`overflow-hidden rounded-lg bg-white ${isMap ? "h-full" : "h-[calc(100dvh-188px)]"}`}>{panel}</div>
           ) : (
             about
           )}

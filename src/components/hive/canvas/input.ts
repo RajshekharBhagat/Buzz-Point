@@ -33,7 +33,9 @@ export function attachInput(area: HTMLElement, canvas: HTMLCanvasElement, scene:
     if (!from) {
       if (e.pointerType !== "mouse") return;
       const post = scene.hit(p);
-      cursor(post || scene.hitPatch(p) ? "pointer" : "grab");
+      const hive = scene.hitPatch(p);
+      if (hive) scene.comeNear(hive);
+      cursor(post || hive ? "pointer" : "grab");
       return on.onHover(post);
     }
     fingers.set(e.pointerId, p);

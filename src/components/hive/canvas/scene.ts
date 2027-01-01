@@ -28,6 +28,8 @@ export type Doors = {
   onEnter(hive: string): void;
   /** out of the hive */
   onLeave(): void;
+  /** you may go there soon, so it can be loaded already: a hive, or "" for the map of the hives */
+  onNear(map: string): void;
 };
 
 const DOOR_MS = 4000;
@@ -35,8 +37,10 @@ const PULSE_MS = 900;
 const MOST_PULSES = 12;
 // resting bees only bob by a pixel or two, which needs few frames
 const RESTING_FRAME_MS = 90;
-// the wheel keeps turning for a moment after you have gone through a door
+// the wheel keeps turning for a moment after you have gone through a door. Turning back works at once
 const SETTLE_MS = 500;
+// what was loaded ahead gets old
+const NEAR_AGAIN_MS = 60_000;
 // how much further than the edge you have to zoom out to leave
 const PULL_TO_LEAVE = 1.4;
 // the cells of the hives may become this small, so that all hives are in view
@@ -66,6 +70,7 @@ export class HiveScene {
   /** when a door was opened. If the next page never comes, the map works again after a while */
   private goneAt = -Infinity;
   private fitZoom = 0;
+  private near = { map: null as string | null, at: 0 };
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -179,7 +184,10 @@ export class HiveScene {
 
   zoom(factor: number, at?: Point) {
     const now = performance.now();
-    if (now - this.born < SETTLE_MS || now - this.goneAt < DOOR_MS) return;
+    const { from, patches } = this.data ?? {};
+    const isSameWay = patches ? factor < 1 : factor > 1;
+    const cameByDoor = from !== null && from !== undefined;
+    if ((cameByDoor && isSameWay && now - this.born < SETTLE_MS) || now - this.goneAt < DOOR_MS) return;
     this.touched = true;
     const stuck = factor < 1 && this.camera.target.zoom <= this.camera.least + 0.01;
     this.camera.zoomBy(factor, at);
@@ -189,17 +197,20 @@ export class HiveScene {
   }
 
   private tryEntering(factor: number, at?: Point) {
-    if (factor <= 1 || this.camera.target.zoom < this.doorZoom()) return;
+    if (factor <= 1) return;
     const { x, y, zoom, cx, cy } = this.camera.target;
     const aim = at ? { x: (at.x - cx) / zoom + x, y: (at.y - cy) / zoom + y } : { x, y };
     const patch = this.comb.patchAt(aim, true);
     if (!patch) return;
+    this.comeNear(patch.hive);
+    if (this.camera.target.zoom < this.doorZoom()) return;
     this.goneAt = performance.now();
     this.camera.goTo(patch.at);
     this.doors?.onEnter(patch.hive);
   }
 
   private tryLeaving(factor: number, stuck: boolean) {
+    if (factor < 1) this.comeNear("");
     this.pull = stuck ? this.pull / factor : 1;
     if (this.pull < PULL_TO_LEAVE) return;
     this.goneAt = performance.now();
@@ -220,6 +231,14 @@ export class HiveScene {
   /** The hive whose patch is here, on the map of the hives. */
   hitPatch(at: Point) {
     return this.comb.patchAt(this.camera.toMap(at))?.hive ?? null;
+  }
+
+  /** Says once in a while which map you may go to. */
+  comeNear(map: string) {
+    const now = performance.now();
+    if (this.near.map === map && now - this.near.at < NEAR_AGAIN_MS) return;
+    this.near = { map, at: now };
+    this.doors?.onNear(map);
   }
 
   next(from: string, direction: Direction) {

@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios, { AxiosError } from "axios";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { mergeView, withSeat, withVotes } from "@/lib/hive/mapView";
@@ -22,6 +22,17 @@ async function openMap(hiveName: string | null, signal: AbortSignal) {
   return data.data as MapView;
 }
 
+const keyOf = (hiveName: string | null) => ["hive-map", hiveName];
+
+/** Loads a map before it is opened, so that it is there at once. */
+export const loadMapAhead = (queryClient: QueryClient, hiveName: string | null) =>
+  queryClient.prefetchQuery({
+    queryKey: keyOf(hiveName),
+    queryFn: ({ signal }) => openMap(hiveName, signal),
+    staleTime: 60_000,
+    retry: false,
+  });
+
 /**
  * The live map of a hive. Asking for news also tells the others where you are.
  * `seat` is the post you have open, or null. It can also be changed with `move`.
@@ -31,7 +42,7 @@ async function openMap(hiveName: string | null, signal: AbortSignal) {
 export function useHiveMap(hiveName: string | null, seat: string | null) {
   const queryClient = useQueryClient();
   const { queryKey, read, change } = useMemo(() => {
-    const queryKey = ["hive-map", hiveName];
+    const queryKey = keyOf(hiveName);
     return {
       queryKey,
       read: () => queryClient.getQueryData<MapView>(queryKey),

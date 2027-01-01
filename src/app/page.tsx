@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import BesideList from "@/components/BesideList";
+import BesideList, { fill } from "@/components/BesideList";
 import HeatLegend from "@/components/HeatLegend";
 import LiveHiveMap from "@/components/hive/LiveHiveMap";
 import HiveLinks from "@/components/HiveLinks";
@@ -18,7 +18,7 @@ interface PageProps {
 export default async function Home({ searchParams }: PageProps) {
   const isMap = (await searchParams).view !== "list";
   return (
-    <div className={isMap ? "flex h-[calc(100dvh-3.5rem)] min-h-[38rem] flex-col" : undefined}>
+    <div className={isMap ? fill : undefined}>
       <Toolbar
         views={[
           { label: "Map", href: "/", isCurrent: isMap },
