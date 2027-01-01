@@ -3,5 +3,5 @@ const UPLOAD = /^https:\/\/(?:utfs\.io|[\w-]+\.ufs\.sh)\/f\/([\w.-]+)$/;
 
 export const uploadKey = (url: unknown) => UPLOAD.exec(String(url))?.[1];
 
-/** A small copy of an uploaded picture, made by Next.js. */
-export const thumbnail = (url: string) => `/_next/image?url=${encodeURIComponent(url)}&w=256&q=75`;
+/** A small copy of an uploaded picture, made by our own server: Next.js sends animations in full size. */
+export const thumbnail = (url: string) => `/api/picture?url=${encodeURIComponent(url)}`;
