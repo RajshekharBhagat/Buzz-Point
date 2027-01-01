@@ -14,19 +14,24 @@ function keep<T extends object>(before: T[], after: T[], id: (row: T) => string)
   return next.length === before.length && next.every((row, i) => row === before[i]) ? before : next;
 }
 
+/** True if the order is the same too, or if there is no news about it. */
+const sameList = (before: string[] | undefined, after: string[] | undefined) =>
+  !after || (after.length === before?.length && after.every((name, i) => name === before[i]));
+
 /**
  * Puts news into the view. Returns the same object when only the clock moved
  * on, so that the map is not drawn again for nothing.
  */
-export function mergeView(view: MapView, news: Partial<MapUpdate> & { me?: MapView["me"] }): MapView {
+export function mergeView(view: MapView, news: Partial<MapUpdate> & Partial<Pick<MapView, "me" | "hives">>): MapView {
   const next: MapView = {
     ...view,
     ...news,
     posts: news.posts ? keep(view.posts, news.posts, (post) => post._id) : view.posts,
     bees: news.bees ? keep(view.bees, news.bees, (bee) => bee.id) : view.bees,
     me: news.me && !same(view.me, news.me) ? news.me : view.me,
+    hives: sameList(view.hives, news.hives) ? view.hives : news.hives,
   };
-  const changed = (["posts", "bees", "me", "online"] as const).some((key) => next[key] !== view[key]);
+  const changed = (["posts", "bees", "me", "online", "hives"] as const).some((key) => next[key] !== view[key]);
   return changed ? next : view;
 }
 

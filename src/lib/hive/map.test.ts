@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { neighbour, spiral } from "../../components/hive/canvas/hex";
+import { Comb } from "../../components/hive/canvas/comb";
+import { FLOWER, neighbour, patchCentres, spiral } from "../../components/hive/canvas/hex";
 import { Swarm } from "../../components/hive/canvas/swarm";
 import { activityBars, describe as tell, firstAfter, liveMoment, newsBetween, pastMoments, rankPosts, replayStart } from "./moment";
 import { pictureOf } from "./picture";
 import { createReplay } from "./replay";
-import { createSample, SAMPLE_ME } from "./sample";
+import { createSample, SAMPLE_ME } from "./testing/sample";
 
 const NOW = Date.UTC(2026, 11, 28, 20);
 const HOUR = 3_600_000;
@@ -111,6 +112,47 @@ describe("moments", () => {
     expect(tell({ ...e, kind: "reply" }, "Low tide", "Maya")).toBe("Maya replied to “Low tide”");
     expect(tell({ ...e, kind: "reply" }, "Low tide", undefined)).toBe("“Low tide” got a reply");
     expect(tell({ ...e, kind: "move" }, "Low tide", "Maya")).toBeNull();
+  });
+});
+
+describe("map of the hives", () => {
+  const live = liveMoment(createSample(NOW).view);
+  const ids = live.hottest;
+  const made = (patches: { hive: string; posts: string[] }[], comb = new Comb()) => {
+    comb.arrange(false);
+    comb.update(live, [], patches);
+    return comb;
+  };
+
+  it("keeps the patches apart, with room for a name between them", () => {
+    const cells = patchCentres(false, 19).flatMap((c, patch) => FLOWER.map((f) => ({ x: c.x + f.x, y: c.y + f.y, patch })));
+    for (const a of cells) for (const b of cells) {
+      if (a.patch < b.patch) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(2.9);
+    }
+  });
+
+  it("shows a hive's posts in its own patch, and a hive without posts too", () => {
+    const comb = made([{ hive: "a", posts: ids.slice(0, 9) }, { hive: "empty", posts: [] }, { hive: "b", posts: ids.slice(9, 11) }]);
+    expect(comb.shown()).toHaveLength(9);
+    expect(comb.taken()).toHaveLength(21);
+    expect(comb.patchAt(comb.place(ids[0])!)?.hive).toBe("a");
+    expect(comb.patchAt(comb.place(ids[10])!)?.hive).toBe("b");
+    expect(comb.patchAt(comb.patches()[1].at)?.hive).toBe("empty");
+    expect(comb.patchAt({ x: 500, y: 0 })).toBeNull();
+    expect(comb.patchAt({ x: 500, y: 0 }, true)).not.toBeNull();
+  });
+
+  it("leaves every hive where it is when their order changes or one goes", () => {
+    const patches = ["a", "b", "c"].map((hive, i) => ({ hive, posts: [ids[i]] }));
+    const comb = made(patches);
+    const before = new Map(comb.patches().map((p) => [p.hive, p.at]));
+    comb.update(live, [], [...patches].reverse());
+    for (const p of comb.patches()) expect(p.at).toEqual(before.get(p.hive));
+    comb.update(live, [], [patches[2], patches[0], { hive: "new", posts: [ids[5]] }]);
+    const after = new Map(comb.patches().map((p) => [p.hive, p.at]));
+    expect(after.get("c")).toEqual(before.get("c"));
+    expect(after.get("new")).toEqual(before.get("b"));
+    expect(comb.place(ids[1])).toBeNull();
   });
 });
 

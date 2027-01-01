@@ -1,7 +1,7 @@
-import type { MapView, ReplayData } from "../../../types/hive-map";
-import { firstAfter } from "./moment";
-import { random } from "./random";
-import { createReplay, emptyState, HiveEvent, HiveState } from "./replay";
+import type { MapView, ReplayData } from "../../../../types/hive-map";
+import { firstAfter } from "../moment";
+import { random } from "../random";
+import { createReplay, emptyState, HiveEvent, HiveState } from "../replay";
 import { madeUpName, madeUpReply, madeUpText, madeUpTitle, SAMPLE_CHATS, SAMPLE_PEOPLE, SAMPLE_POSTS } from "./sampleContent";
 
 const MINUTE = 60_000;
@@ -188,7 +188,7 @@ export function createSample(now: number, busy = false): SampleHive {
       me: { id: SAMPLE_ME, name: "You", guest: true, post: shown[0]?.[0] ?? null },
       posts: shown.map(([_id, { hotKey, votes, replies }]) => {
         const { title, author, createdAt } = posts.get(_id)!;
-        return { _id, title, author, hotKey, upVotes: votes, downVotes: 0, userVote: null, replyCount: replies, createdAt: new Date(createdAt).toISOString() };
+        return { _id, title, author, image: null, hotKey, upVotes: votes, downVotes: 0, userVote: null, replyCount: replies, createdAt: new Date(createdAt).toISOString() };
       }),
       bees: people.filter((p) => state.seats.has(p.id)).map(({ id, name }) => ({ id, name, guest: false, post: state.seats.get(id)! })),
       online: state.seats.size + 1,

@@ -15,15 +15,17 @@ import { useSteadyOrder } from "./useSteadyOrder";
 import WhoIsHere from "./WhoIsHere";
 import ZoomButtons from "./ZoomButtons";
 
+const noReplay = () => Promise.reject(new Error("This map has no replay"));
+
 const ARROWS: Record<string, Direction> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 
 /** The map with everything around it. It fills its parent, which must have a height. */
 export default function HiveMapView(props: HiveMapViewProps) {
   // another hive starts fresh: its own cells, order and replay
-  return <Hive key={props.view.hive._id} {...props} />;
+  return <Hive key={props.view.hive?._id ?? "all"} {...props} />;
 }
 
-function Hive({ view, isLive, isSample = false, selectedId = null, onMove, onOpen, onVote, loadReplay }: HiveMapViewProps) {
+function Hive({ view, isLive, selectedId = null, onMove, onOpen, onVote, onEnter, onLeave, from = null, loadReplay }: HiveMapViewProps) {
   const map = useRef<HiveMapHandle>(null);
   const [area, setArea] = useState<HTMLDivElement | null>(null);
   const hint = useId();
@@ -35,6 +37,12 @@ function Hive({ view, isLive, isSample = false, selectedId = null, onMove, onOpe
   const moveTimer = useRef(0);
 
   const received = useMemo(() => liveMoment(view), [view]);
+  const patches = useMemo(() => {
+    if (!view.hives) return undefined;
+    const own = new Map(view.hives.map((hive) => [hive, [] as string[]]));
+    for (const id of received.hottest) own.get(received.posts.get(id)!.hive ?? "")?.push(id);
+    return [...own].map(([hive, posts]) => ({ hive, posts }));
+  }, [view.hives, received]);
   const now = useClock(view.now);
   const live = useMemo(() => later(received, now), [received, now]);
   const names = useMemo(
@@ -43,12 +51,13 @@ function Hive({ view, isLive, isSample = false, selectedId = null, onMove, onOpe
   );
 
   const replay = useReplay({
-    load: loadReplay,
+    load: loadReplay ?? noReplay,
     live,
     nameOf: (id) => names.get(id),
     onActivity: (posts) => map.current?.pulse(posts),
   });
   const { load, pause } = replay;
+  const hasReplay = !!loadReplay;
   const moment = replay.moment ?? live;
   const isPast = replay.moment !== null;
   const { order, hold, holdBriefly } = useSteadyOrder(moment, sort, isPast);
@@ -56,9 +65,10 @@ function Hive({ view, isLive, isSample = false, selectedId = null, onMove, onOpe
 
   // the bars show how the day went, so load it once the map itself is up
   useEffect(() => {
+    if (!hasReplay) return;
     const timer = setTimeout(load, 800);
     return () => clearTimeout(timer);
-  }, [load]);
+  }, [load, hasReplay]);
 
   const before = useRef(received);
   useEffect(() => {
@@ -116,14 +126,21 @@ function Hive({ view, isLive, isSample = false, selectedId = null, onMove, onOpe
     [isPast, view.bees, moment]
   );
   const total = moment.posts.size;
-  const status = isSample ? "Sample activity" : isLive ? null : "Not updating right now";
+  const name = view.hive ? `h/${view.hive.name}` : "All hives";
+  // on the map of the hives you only count if you are also inside one of them
+  const meHere = view.hive ? !isPast || moment.seats.has(view.me.id) : view.bees.some((bee) => bee.id === view.me.id);
+  const status = isLive ? null : "Not updating right now";
 
   return (
     <div className="pointer-events-none relative isolate flex h-full min-h-[34rem] w-full flex-col overflow-hidden bg-wax text-ink">
       <HiveMap
         ref={map}
         area={area}
-        label={`Map of h/${view.hive.name}. Each cell is a post and each bee is a person. The list of posts has the same information.`}
+        label={
+          view.hive
+            ? `Map of ${name}. Each cell is a post and each bee is a person. The list of posts has the same information.`
+            : "Map of the hives. Each patch is a hive and each cell is one of its posts. The links above lead to the hives, and the list has the posts."
+        }
         moment={moment}
         me={view.me.id}
         names={names}
@@ -134,17 +151,35 @@ function Hive({ view, isLive, isSample = false, selectedId = null, onMove, onOpe
         whole={isPast}
         onHover={setPointed}
         onPick={(post) => post && open(post)}
+        patches={patches}
+        from={from}
+        onEnter={onEnter}
+        onLeave={onLeave}
       />
       <div className="pointer-events-auto relative z-10 flex items-center gap-2 bg-wax px-3 sm:gap-3 py-1.5 sm:px-4">
+        {onLeave && (
+          <button
+            type="button"
+            onClick={onLeave}
+            className="flex h-11 shrink-0 items-center gap-2 rounded-md border-2 border-ink px-2.5 font-semibold hover:bg-white sm:px-3"
+          >
+            <svg aria-hidden viewBox="0 0 16 16" className="h-4 w-4 fill-current max-sm:hidden">
+              <path d="M5 0l4 2.3v4.6L5 9.2 1 6.9V2.3zM12 7l3.5 2v4L12 15l-3.5-2V9z" />
+            </svg>
+            All hives
+          </button>
+        )}
         <div className="min-w-0 flex-1 leading-tight">
-          <h2 className="truncate font-bold">h/{view.hive.name}</h2>
+          <h2 className="truncate font-bold">{name}</h2>
           <p className="truncate text-sm">
-            {total > MAP_LIMIT && <span className="max-sm:hidden">The {MAP_LIMIT} warmest of </span>}
-            {plural(total, "post")}
+            {/* the exact number of posts is only known when they all fit */}
+            {view.hives ? plural(view.hives.length, "hive") : total > MAP_LIMIT ? `The ${MAP_LIMIT} warmest posts` : plural(total, "post")}
           </p>
         </div>
         {status && <p className="shrink-0 rounded-md border-2 border-ink px-1.5 py-1 text-[13px] font-semibold sm:px-2 sm:text-sm">{status}</p>}
-        <WhoIsHere online={moment.online} me={isPast && !moment.seats.has(view.me.id) ? null : view.me} bees={people} titleOf={titleOf} />
+        {(view.hive || moment.online > 0) && (
+          <WhoIsHere online={moment.online} me={meHere ? view.me : null} bees={people} titleOf={titleOf} />
+        )}
       </div>
       <div className="relative flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className="relative min-h-0 min-w-0 flex-1">
@@ -159,11 +194,13 @@ function Hive({ view, isLive, isSample = false, selectedId = null, onMove, onOpe
             className="pointer-events-auto absolute inset-0 cursor-grab touch-none select-none focus-visible:-outline-offset-4"
           />
           <p id={hint} className="sr-only">
-            Arrow keys move between posts, Enter opens one, plus and minus zoom, 0 shows the whole hive.
+            Arrow keys move between posts, Enter opens one, plus and minus zoom, 0 shows the whole map.
           </p>
           <ZoomButtons onZoom={(factor) => map.current?.zoom(factor)} onFit={() => map.current?.fit()} />
         </div>
         <RankedList
+          label={view.hive ? "Posts in this hive" : "Posts from all hives"}
+          showHives={!view.hive}
           moment={moment}
           order={order}
           sort={sort}
@@ -179,11 +216,17 @@ function Hive({ view, isLive, isSample = false, selectedId = null, onMove, onOpe
           onVote={vote}
         />
       </div>
-      <ReplayBar
-        replay={replay}
-        liveLabel={isSample ? "Now" : isLive ? "Live" : "Paused"}
-        liveNews={liveNews || "Watch the last 24 hours in 20 seconds"}
-      />
+      {hasReplay ? (
+        <ReplayBar
+          replay={replay}
+          liveLabel={isLive ? "Live" : "Paused"}
+          liveNews={liveNews || "Watch the last 24 hours in 20 seconds"}
+        />
+      ) : (
+        <p className="pointer-events-auto relative line-clamp-2 bg-ink px-3 py-3 text-sm text-white sm:px-4">
+          {liveNews || "Zoom into a hive to open it. Each cell is a post: votes and replies heat it up, and it cools when people move on."}
+        </p>
+      )}
       <p aria-live="polite" className="sr-only">
         {at && `${at.title}. ${plural(at.votes, "vote")}, ${plural(at.replies, "reply", "replies")}, ${num(hereNow)} here.`}
       </p>

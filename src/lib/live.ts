@@ -17,7 +17,10 @@ const OVERLAP_MS = 5_000;
 export const isMember = async (userId: string, hiveId: string) =>
   !!(await SubscriptionModel.exists({ user: userId, hive: hiveId }));
 
-const isHere = (hiveId: string, now: number) => ({ hive: hiveId, seenAt: { $gt: new Date(now - ONLINE_MS) } });
+const isHere = (hiveId: string | null, now: number) => ({
+  ...(hiveId && { hive: hiveId }),
+  seenAt: { $gt: new Date(now - ONLINE_MS) },
+});
 
 /** Writes a person's presence row and returns the row as it was before. */
 async function savePresence(viewer: Viewer, hiveId: string, change: Partial<Presence>) {
@@ -67,6 +70,27 @@ export async function moveToCell(viewer: Viewer, hiveId: string, post: string | 
   return movesTo(post, before, now.getTime());
 }
 
+/** Everyone in every hive. Someone with two hives open counts once, where they moved last. */
+export async function getAllBees(): Promise<{ bees: MapBee[]; online: number }> {
+  const now = Date.now();
+  const [found] = await PresenceModel.aggregate<{ rows: Presence[]; online: { n: number }[] }>([
+    { $match: isHere(null, now) },
+    { $sort: { seatAt: -1 } },
+    { $group: { _id: "$user", row: { $first: "$$ROOT" } } },
+    { $sort: { _id: 1 } }, // a steady order, so the same people stay on the map
+    { $replaceWith: "$row" },
+    { $facet: { rows: [{ $limit: MAX_BEES }], online: [{ $count: "n" }] } },
+  ]);
+  return { bees: found.rows.map((row) => toBee(row, now)), online: found.online[0]?.n ?? 0 };
+}
+
+const toBee = (row: Presence, now: number): MapBee => ({
+  id: String(row.user),
+  name: row.name,
+  guest: row.guest,
+  post: seatNow(row, now),
+});
+
 /** Everyone in the hive, members and guests. */
 export async function getBees(hiveId: string): Promise<{ bees: MapBee[]; online: number }> {
   const now = Date.now();
@@ -76,13 +100,7 @@ export async function getBees(hiveId: string): Promise<{ bees: MapBee[]; online:
     .limit(MAX_BEES)
     .lean<Presence[]>();
   const online = rows.length < MAX_BEES ? rows.length : await PresenceModel.countDocuments(isHere(hiveId, now));
-  const bees = rows.map((row) => ({
-    id: String(row.user),
-    name: row.name,
-    guest: row.guest,
-    post: seatNow(row, now),
-  }));
-  return { bees, online };
+  return { bees: rows.map((row) => toBee(row, now)), online };
 }
 
 /** Adds public names. Emails are never read here. */

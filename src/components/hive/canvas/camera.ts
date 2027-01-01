@@ -3,7 +3,7 @@ import type { Point } from "./hex";
 export type Room = { x: number; y: number; w: number; h: number };
 type Lens = { x: number; y: number; zoom: number; cx: number; cy: number };
 
-const MIN_ZOOM = 24;
+const SMALLEST = 24;
 const MAX_ZOOM = 420;
 const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v));
 
@@ -12,6 +12,14 @@ export class Camera {
   now: Lens = { x: 0, y: 0, zoom: 70, cx: 0, cy: 0 };
   private aim: Lens = { ...this.now };
   room: Room = { x: 0, y: 0, w: 1, h: 1 };
+  /** how far out you can go: a little further than everything in view */
+  least = SMALLEST;
+  private reach = { x: 10, y: 9 };
+
+  /** where the camera is going */
+  get target(): Readonly<Lens> {
+    return this.aim;
+  }
 
   setRoom(room: Room) {
     this.room = room;
@@ -29,8 +37,8 @@ export class Camera {
     return { x: (p.x - cx) / zoom + x, y: (p.y - cy) / zoom + y };
   }
 
-  /** Shows as many cells as stay readable, or with `whole` every one of them, however small. */
-  fit(cells: Point[], whole = false) {
+  /** Shows as many cells as stay readable, or with `whole` every one of them. `smallest` is the smallest a cell may get. */
+  fit(cells: Point[], whole = false, smallest = SMALLEST) {
     if (!cells.length) cells = [{ x: 0, y: 0 }];
     const xs = cells.map((p) => p.x);
     const ys = cells.map((p) => p.y);
@@ -41,13 +49,20 @@ export class Camera {
     const zoom = Math.min(this.room.w / (right - left), this.room.h / (bottom - top));
     this.aim.x = (left + right) / 2;
     this.aim.y = (top + bottom) / 2;
-    this.aim.zoom = clamp(zoom, whole ? 24 : this.room.w <= 700 ? 60 : 46, 130);
+    this.aim.zoom = clamp(zoom, whole ? smallest : this.room.w <= 700 ? 60 : 46, 130);
+    this.least = clamp(zoom * 0.8, smallest, 60);
+    this.reach = { x: Math.max(10, -left, right), y: Math.max(9, -top, bottom) };
   }
 
   goTo(p: Point) {
     this.aim.x = p.x;
     this.aim.y = p.y;
     this.aim.zoom = clamp(Math.min(this.room.w, this.room.h) * 0.32, 64, 190);
+  }
+
+  /** Starts from here and glides to where it was going. */
+  arriveFrom(p: Point | null, zoom: number) {
+    this.now = { ...this.aim, zoom, ...(p && { x: p.x, y: p.y }) };
   }
 
   /** Moves only as far as needed to have the whole cell in view. */
@@ -61,7 +76,7 @@ export class Camera {
 
   zoomBy(factor: number, at: Point = { x: this.aim.cx, y: this.aim.cy }) {
     const { aim } = this;
-    const zoom = clamp(aim.zoom * factor, MIN_ZOOM, MAX_ZOOM);
+    const zoom = clamp(aim.zoom * factor, this.least, MAX_ZOOM);
     const x = (at.x - aim.cx) / aim.zoom + aim.x;
     const y = (at.y - aim.cy) / aim.zoom + aim.y;
     aim.zoom = zoom;
@@ -80,8 +95,8 @@ export class Camera {
   }
 
   private keepNear() {
-    this.aim.x = clamp(this.aim.x, -10, 10);
-    this.aim.y = clamp(this.aim.y, -9, 9);
+    this.aim.x = clamp(this.aim.x, -this.reach.x, this.reach.x);
+    this.aim.y = clamp(this.aim.y, -this.reach.y, this.reach.y);
   }
 
   jump() {

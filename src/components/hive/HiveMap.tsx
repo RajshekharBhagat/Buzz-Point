@@ -22,23 +22,30 @@ type HiveMapProps = SceneData & {
   label: string;
   onHover(post: string | null): void;
   onPick(post: string | null): void;
+  /** you zoomed into a hive, or chose its patch */
+  onEnter?(hive: string): void;
+  /** you zoomed out of the hive */
+  onLeave?(): void;
 };
 
 /** The canvas. It fills its nearest positioned parent; everything it shows comes in as props. */
-export default function HiveMap({ ref, area, label, onHover, onPick, ...data }: HiveMapProps) {
+export default function HiveMap({ ref, area, label, onHover, onPick, onEnter, onLeave, ...data }: HiveMapProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<HiveScene | null>(null);
-  const handlers = useRef({ onHover, onPick });
-  const { moment, me, names, podium, selected, highlighted, fast, whole } = data;
+  const handlers = useRef({ onHover, onPick, onEnter, onLeave });
+  const { moment, me, names, podium, selected, highlighted, fast, whole, patches, from } = data;
 
   useLayoutEffect(() => {
-    handlers.current = { onHover, onPick };
+    handlers.current = { onHover, onPick, onEnter, onLeave };
   });
 
   useLayoutEffect(() => {
     if (!area) return;
     const canvas = canvasRef.current!;
-    const scene = (sceneRef.current = new HiveScene(canvas));
+    const scene = (sceneRef.current = new HiveScene(canvas, {
+      onEnter: (hive) => handlers.current.onEnter?.(hive),
+      onLeave: () => handlers.current.onLeave?.(),
+    }));
 
     const resize = () => {
       const all = canvas.getBoundingClientRect();
@@ -69,6 +76,7 @@ export default function HiveMap({ ref, area, label, onHover, onPick, ...data }: 
     const detach = attachInput(area, canvas, scene, {
       onHover: (post) => handlers.current.onHover(post),
       onPick: (post) => handlers.current.onPick(post),
+      onPickHive: (hive) => handlers.current.onEnter?.(hive),
     });
 
     return () => {
@@ -84,8 +92,8 @@ export default function HiveMap({ ref, area, label, onHover, onPick, ...data }: 
   }, [area]);
 
   useLayoutEffect(() => {
-    sceneRef.current?.update({ moment, me, names, podium, selected, highlighted, fast, whole });
-  }, [area, moment, me, names, podium, selected, highlighted, fast, whole]);
+    sceneRef.current?.update({ moment, me, names, podium, selected, highlighted, fast, whole, patches, from });
+  }, [area, moment, me, names, podium, selected, highlighted, fast, whole, patches, from]);
 
   useImperativeHandle(ref, () => ({
     zoom: (factor) => sceneRef.current?.zoom(factor),

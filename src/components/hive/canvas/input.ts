@@ -1,7 +1,7 @@
 import type { Point } from "./hex";
 import type { HiveScene } from "./scene";
 
-type Handlers = { onHover(post: string | null): void; onPick(post: string | null): void };
+type Handlers = { onHover(post: string | null): void; onPick(post: string | null): void; onPickHive(hive: string): void };
 
 const TAP_MOVES = 6;
 
@@ -33,7 +33,7 @@ export function attachInput(area: HTMLElement, canvas: HTMLCanvasElement, scene:
     if (!from) {
       if (e.pointerType !== "mouse") return;
       const post = scene.hit(p);
-      cursor(post ? "pointer" : "grab");
+      cursor(post || scene.hitPatch(p) ? "pointer" : "grab");
       return on.onHover(post);
     }
     fingers.set(e.pointerId, p);
@@ -62,7 +62,11 @@ export function attachInput(area: HTMLElement, canvas: HTMLCanvasElement, scene:
     spread = 0;
     centre = null;
     cursor("grab");
-    if (e.type === "pointerup" && moved <= TAP_MOVES) on.onPick(scene.hit(at(e)));
+    if (e.type !== "pointerup" || moved > TAP_MOVES) return;
+    const post = scene.hit(at(e));
+    const hive = post === null ? scene.hitPatch(at(e)) : null;
+    if (hive) on.onPickHive(hive);
+    else on.onPick(post);
   }
 
   const leave = () => on.onHover(null);

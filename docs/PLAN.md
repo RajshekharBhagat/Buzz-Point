@@ -4,13 +4,11 @@
 
 **Who it is for:** recruiters and developers who arrive from the portfolio and stay about a minute. Few will sign in, and there will rarely be two of them at once. Every decision below follows from that.
 
-**Try the idea first:** open `prototype/index.html` in a browser. It has no server and uses made-up people.
-
 Everything lives in this one repo and runs on Vercel. Work happens on the `hive-map` branch.
 
 ## What a visitor must get in 60 seconds
 
-1. The Hive opens without a sign-in, already moving.
+1. The site opens on the map, without a sign-in.
 2. They can read posts the normal way: a ranked list beside the map, or a full scrolling list view.
 3. They can take part: move around as a bee, and vote.
 4. They can press Replay and watch the last 24 hours in 20 seconds.
@@ -25,7 +23,8 @@ Everything lives in this one repo and runs on Vercel. Work happens on the `hive-
 | Hot, New and Top, with Hot as the default | People already know them. |
 | The list order holds still while someone is reading it | Rows that jump under the mouse cause wrong clicks. |
 | A few bees per cell, then a count | Thousands of bees are noise, and slow to draw. |
-| Sample activity is always labelled as sample | An empty Hive looks dead, and pretending the people are real would be dishonest. |
+| The home page is the map of all Hives | It is the idea people should remember, so it comes first. The list is one click away. |
+| No sample activity | The site only shows real posts and people, even while there are few. |
 | What a guest types is visible only to that guest | The site is public. Nobody is there to moderate anonymous text. |
 
 ## How it works
@@ -133,13 +132,21 @@ Each phase ends with something that works and can be merged alone.
 - [x] Correct the earlier claims: not every route used Zod, and votes and the feed were not live
 
 ## Not doing
-Notifications, moderation tools, dark mode, AI summaries, WebSockets, Redis, and the "All hives" world map. The prototype shows the world map; the real app will not have enough Hives to need it.
+Notifications, moderation tools, dark mode, AI summaries, WebSockets, Redis, and more than 19 Hives on the map at once.
 
 ## Live since 1 January 2027
 - The database was prepared: 12 votes, no duplicates, nothing deleted, vote indexes added, numbers of all 4 posts rebuilt.
 - The server ran in Washington while the database is in Mumbai. `vercel.json` now runs it in Mumbai. Measured from India, the feed went from a median of 0.72 s to about 0.25 s and the map data from 0.92 s to about 0.2 to 0.3 s.
 - The first two requests on a new server once took about 10 seconds. Most likely the connection to the database failed and the queries waited for it, which takes 10 seconds to give up. Now requests share one connection attempt, and a failed one is reported at once and tried again by the next request.
 - The Render server and the `buzz-point-socket-server` repo are no longer used.
+
+## The home page became the map, and the demo was removed
+- `/` is the map of all Hives and `/?view=list` is the list. `/demo` leads home.
+- Every Hive is a patch of seven cells with its hottest posts and its name. A Hive keeps its place while the map is open.
+- Zooming into a patch opens that Hive. Zooming out past the edge, or the button "All hives", leads back.
+- At most 19 Hives: those with the hottest posts first, then the biggest. The others are reached through the list and search.
+- Cells show the first picture that was uploaded with a post, as a small copy made by Next.js.
+- The made-up Hive is now only test data, in `src/lib/hive/testing`.
 
 ## Needs a decision
 1. **Existing usernames** are the first part of people's email addresses. Renaming them breaks old `/u/...` links.

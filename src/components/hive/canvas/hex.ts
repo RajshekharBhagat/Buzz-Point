@@ -17,19 +17,30 @@ export function addHex(g: CanvasRenderingContext2D, x: number, y: number, r: num
   g.closePath();
 }
 
-/** Cell centres from the middle outwards, where a cell is 1 unit from centre to corner. */
-export function spiral(tall: boolean, count = 90): Point[] {
+/** Cell centres from `from` outwards, where a cell is 1 unit from centre to corner. */
+export function spiral(tall: boolean, count = 90, from: Point = { x: 0, y: 0 }): Point[] {
   const stretch = tall ? 0.85 : 1.45;
   const cells: (Point & { d: number })[] = [];
   for (let q = -14; q <= 14; q++) {
     for (let r = -14; r <= 14; r++) {
       const x = SQRT3 * (q + r / 2);
       const y = 1.5 * r;
-      cells.push({ x, y, d: Math.hypot(x / stretch, y) + Math.atan2(y, x) * 1e-3 });
+      cells.push({ x, y, d: Math.hypot((x - from.x) / stretch, y - from.y) + Math.atan2(y, x) * 1e-3 });
     }
   }
   return cells.sort((a, b) => a.d - b.d).slice(0, count).map(({ x, y }) => ({ x, y }));
 }
+
+/** The middle of a patch and the six cells around it. */
+export const FLOWER: Point[] = [[0, 0], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]].map(([q, r]) => ({
+  x: SQRT3 * (q + r / 2),
+  y: 1.5 * r,
+}));
+
+/** Where the middle of each patch is. Every fourth cell leaves one free row around each patch, for its name.
+ *  On a wide map they start between two rows, so that a few hives still fill it evenly. */
+export const patchCentres = (tall: boolean, count: number): Point[] =>
+  spiral(tall, count, tall ? undefined : { x: SQRT3 / 4, y: -0.75 }).map(({ x, y }) => ({ x: x * 4, y: y * 4 }));
 
 const AIM: Record<Direction, Point> = {
   left: { x: -1, y: 0 },

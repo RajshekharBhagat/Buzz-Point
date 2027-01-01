@@ -1,5 +1,6 @@
 import { getAuthSession } from "@/lib/auth";
 import dbConnect from "@/lib/dbConnect";
+import { uploadKey } from "@/lib/uploads";
 import { isId } from "@/lib/validators/id";
 import CommentModel from "@/models/Comment.model";
 import CommentLikeModel from "@/models/CommentLike.model";
@@ -14,7 +15,7 @@ async function deleteImages(urls: string[]) {
   try {
     const unused: string[] = [];
     for (const url of new Set(urls)) {
-      const key = /^https:\/\/(?:utfs\.io|[\w-]+\.ufs\.sh)\/f\/([\w.-]+)$/.exec(url)?.[1];
+      const key = uploadKey(url);
       if (key && !(await PostModel.exists({ "content.blocks.data.file.url": { $regex: key.replace(/\./g, "\\.") } }))) {
         unused.push(key);
       }

@@ -100,7 +100,7 @@ describe("sealed posts", () => {
 
 describe("map view", () => {
   const post = (id: string) => ({
-    _id: id, title: id, author: "maya", hotKey: 1, replyCount: 0, createdAt: "", upVotes: 1, downVotes: 0, userVote: null,
+    _id: id, title: id, author: "maya", image: null, hotKey: 1, replyCount: 0, createdAt: "", upVotes: 1, downVotes: 0, userVote: null,
   });
   const me = { id: "me", name: "Quiet Fern", guest: true, post: null };
   const view: MapView = { now: 1, posts: [post("a"), post("b")], bees: [me], online: 1, hive: { _id: "h", name: "h" }, me };

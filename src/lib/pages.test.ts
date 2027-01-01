@@ -3,6 +3,7 @@ import { heatColour } from "./hive/colour";
 import { safeReturnPath } from "./paths";
 import { parseInline, plainText, previewOf } from "./postContent";
 import { titleFilter } from "./search";
+import { uploadKey } from "./uploads";
 
 describe("post content", () => {
   it("keeps simple formatting and drops everything else", () => {
@@ -52,4 +53,14 @@ it("colours from marigold to crimson", () => {
   expect(heatColour(-1)).toBe("rgb(245 176 8)");
   expect(heatColour(0.75)).toBe("rgb(232 62 62)");
   expect(heatColour(2)).toBe("rgb(205 20 72)");
+});
+
+describe("uploaded pictures", () => {
+  it("recognises our uploads and nothing else", () => {
+    expect(uploadKey("https://abc123.ufs.sh/f/Key_1-a.png")).toBe("Key_1-a.png");
+    expect(uploadKey("https://utfs.io/f/key")).toBe("key");
+    for (const other of ["https://evil.test/f/key", "http://utfs.io/f/key", "https://utfs.io/f/a/../b", "https://utfs.io.evil.test/f/key", null]) {
+      expect(uploadKey(other)).toBeUndefined();
+    }
+  });
 });

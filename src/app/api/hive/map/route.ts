@@ -3,8 +3,9 @@ import { getOrCreateViewer, getViewer, Viewer } from "@/lib/guest";
 import { changePost, logEvent } from "@/lib/hive/activity";
 import { WEIGHT } from "@/lib/hive/heat";
 import { loadMapPosts } from "@/lib/hive/mapPosts";
+import { loadWorld } from "@/lib/hive/world";
 import { guestMayArrive, isFirstVisit, moveCounts } from "@/lib/limits";
-import { getBees, hasPresence, moveToCell, stayOnCell } from "@/lib/live";
+import { getAllBees, getBees, hasPresence, moveToCell, stayOnCell } from "@/lib/live";
 import { readJson } from "@/lib/readJson";
 import { objectId } from "@/lib/validators/id";
 import HiveModel from "@/models/Hives.model";
@@ -21,12 +22,18 @@ async function loadMap(hiveId: string, viewer: Viewer): Promise<MapUpdate> {
   return { now: Date.now(), posts, ...people };
 }
 
-/** The whole map, for anyone. A new visitor becomes a guest here. */
+/** The whole map, for anyone. A new visitor becomes a guest here. Without a name: the map of the hives. */
 export async function GET(req: Request) {
   const hiveName = new URL(req.url).searchParams.get("hiveName");
-  if (!hiveName || hiveName.length > 100) return refuse(422, "Hive name is required");
+  if (hiveName !== null && (!hiveName || hiveName.length > 100)) return refuse(422, "Hive name is required");
   try {
     await dbConnect();
+    if (hiveName === null) {
+      const viewer = await getOrCreateViewer();
+      const [world, people] = await Promise.all([loadWorld(viewer.id), getAllBees()]);
+      const data: MapView = { now: Date.now(), ...world, ...people, hive: null, me: { ...viewer, post: null } };
+      return Response.json({ success: true, data }, PRIVATE);
+    }
     const hive = await HiveModel.findOne({ name: hiveName }).select("name").lean<{ _id: Types.ObjectId; name: string }>();
     if (!hive) return refuse(404, "Hive not found.");
     const viewer = await getOrCreateViewer();

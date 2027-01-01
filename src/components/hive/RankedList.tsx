@@ -12,6 +12,8 @@ const PAGE = 30;
 
 type RowProps = {
   post: MomentPost;
+  /** shown where posts of several hives are together */
+  hive: string | null;
   place: number;
   heat: number;
   age: string | null;
@@ -22,8 +24,8 @@ type RowProps = {
   onVote(postId: string, type: VoteType): void;
 };
 
-const Row = memo(function Row({ post, place, heat, age, active, canVote, onHighlight, onOpen, onVote }: RowProps) {
-  const facts = [post.author, age, plural(post.replies, "reply", "replies")].filter(Boolean).join(", ");
+const Row = memo(function Row({ post, hive, place, heat, age, active, canVote, onHighlight, onOpen, onVote }: RowProps) {
+  const facts = [hive, post.author, age, plural(post.replies, "reply", "replies")].filter(Boolean).join(", ");
   return (
     <li
       className={cn("flex items-center gap-1 rounded-md", active && "bg-tint")}
@@ -66,6 +68,9 @@ const Row = memo(function Row({ post, place, heat, age, active, canVote, onHighl
 });
 
 type RankedListProps = {
+  label: string;
+  /** say which hive each post is from */
+  showHives: boolean;
   moment: Moment;
   order: string[];
   sort: Sort;
@@ -84,7 +89,7 @@ type RankedListProps = {
 
 /** The posts next to the map. It says everything the map shows, so it is also the way in for screen readers. */
 export default function RankedList(props: RankedListProps) {
-  const { moment, order, sort, onSort, hold, holdBriefly, highlighted, canVote, isOpen, onToggle, onHighlight, onOpen, onVote } = props;
+  const { label, showHives, moment, order, sort, onSort, hold, holdBriefly, highlighted, canVote, isOpen, onToggle, onHighlight, onOpen, onVote } = props;
   const [count, setCount] = useState(PAGE);
   const listRef = useRef<HTMLOListElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -98,7 +103,7 @@ export default function RankedList(props: RankedListProps) {
 
   return (
     <section
-      aria-label="Posts in this hive"
+      aria-label={label}
       className={cn(
         "pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-t-lg bg-white lg:mb-4 lg:mr-4 lg:h-auto lg:w-[360px] lg:rounded-lg",
         isOpen ? "h-[48%]" : "h-auto"
@@ -157,6 +162,7 @@ export default function RankedList(props: RankedListProps) {
             <Row
               key={post.id}
               post={post}
+              hive={showHives && post.hive ? `h/${post.hive}` : null}
               place={i + 1}
               heat={Math.round(warmth(post.hotKey, moment.at, moment.scale) * 50) / 50}
               age={post.createdAt === null ? null : ago(post.createdAt, moment.at)}

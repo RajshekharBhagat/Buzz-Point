@@ -1,7 +1,7 @@
 import type { Moment } from "@/lib/hive/moment";
 import { num } from "@/lib/hive/words";
 import { Camera, Room } from "./camera";
-import { Comb } from "./comb";
+import { Comb, Patch } from "./comb";
 import { addHex, Direction, HOT, INK, neighbour, Point, SQRT3, WAX, WAX_LINE } from "./hex";
 import { BEE_HEIGHT, BEE_WIDTH, beeCanvas, stripeOf } from "./sprites";
 import { Swarm } from "./swarm";
@@ -20,17 +20,35 @@ export type SceneData = {
   fast: boolean;
   /** true to show the whole hive, even where the cells become too small to read */
   whole: boolean;
+  /** given on the map of the hives */
+  patches?: Patch[];
+  /** the map you zoomed in or out from, so the camera can go on from there: a hive, or "" for the map of the hives */
+  from?: string | null;
+};
+
+/** What zooming far enough leads to. */
+export type Doors = {
+  /** into a patch */
+  onEnter(hive: string): void;
+  /** out of the hive */
+  onLeave(): void;
 };
 
 const PULSE_MS = 900;
 const MOST_PULSES = 12;
 // resting bees only bob by a pixel or two, which needs few frames
 const RESTING_FRAME_MS = 90;
+// the wheel keeps turning for a moment after you have gone through a door
+const SETTLE_MS = 500;
+// how much further than the edge you have to zoom out to leave
+const PULL_TO_LEAVE = 1.4;
+// the cells of the hives may become this small, so that all hives are in view
+const SMALLEST_IN_PATCH = 11;
 
 /** Draws the hive. It only runs while something moves, and not at all while it cannot be seen. */
 export class HiveScene {
   readonly camera = new Camera();
-  readonly comb = new Comb();
+  readonly comb = new Comb(() => this.wake());
   readonly swarm = new Swarm();
   private g: CanvasRenderingContext2D;
   private text: TextFitter;
@@ -46,8 +64,15 @@ export class HiveScene {
   private still = false;
   private touched = false;
   private fitted = 0;
+  private readonly born = performance.now();
+  private pull = 1;
+  private gone = false;
+  private fitZoom = 0;
 
-  constructor(private canvas: HTMLCanvasElement) {
+  constructor(
+    private canvas: HTMLCanvasElement,
+    private doors?: Doors
+  ) {
     this.g = canvas.getContext("2d", { alpha: false })!;
     this.text = new TextFitter(getComputedStyle(canvas).fontFamily);
   }
@@ -74,7 +99,7 @@ export class HiveScene {
     this.arrange();
     if (!before) {
       this.fit();
-      this.camera.jump();
+      this.arrive();
     } else if (data.whole !== before.whole && !data.selected) this.fit();
     else if (data.selected !== before.selected) {
       if (data.selected) this.goTo(data.selected);
@@ -83,11 +108,26 @@ export class HiveScene {
     this.wake();
   }
 
+  private arrive() {
+    const { from, patches, selected } = this.data ?? {};
+    this.camera.jump();
+    if (from === null || from === undefined || selected || !this.width) return;
+    const patch = patches && this.comb.patches().find((p) => p.hive === from);
+    if (patch) this.camera.arriveFrom(patch.at, this.doorZoom());
+    else if (!patches) this.camera.arriveFrom(null, this.camera.target.zoom * 0.35);
+  }
+
+  /** A patch opens once it more than fills the room. */
+  private doorZoom() {
+    const { w, h } = this.camera.room;
+    return Math.max(Math.min(w, h) / 4.4, this.fitZoom * 1.5);
+  }
+
   private arrange() {
     if (!this.data || !this.width) return;
-    const { moment, podium, selected, me } = this.data;
+    const { moment, podium, selected, me, patches } = this.data;
     const keep = [selected, ...podium].filter((id): id is string => id !== null && moment.posts.has(id));
-    this.comb.update(moment, [...new Set(keep)]);
+    this.comb.update(moment, [...new Set(keep)], patches);
     this.swarm.seat({ seats: moment.seats, place: this.comb.place, me, selected });
   }
 
@@ -105,7 +145,7 @@ export class HiveScene {
     this.arrange();
     if (this.data?.selected) this.goTo(this.data.selected);
     else this.fit();
-    if (first) this.camera.jump();
+    if (first) this.arrive();
     // changing the size clears the canvas, so draw before the browser shows it
     if (this.visible) this.paint(performance.now(), 0);
     this.wake();
@@ -115,7 +155,16 @@ export class HiveScene {
     this.touched = false;
     const cells = this.comb.taken();
     this.fitted = cells.length;
-    this.camera.fit(cells, this.data?.whole);
+    const isWorld = !!this.data?.patches;
+    // room for the names above the patches, and beside them for the buttons
+    const around = this.comb.patches().flatMap(({ at }) => [
+      { x: at.x - SQRT3 - 0.9, y: at.y - 2.35 },
+      { x: at.x + SQRT3 + 0.9, y: at.y },
+    ]);
+    this.camera.fit([...cells, ...around], this.data?.whole || isWorld, isWorld ? SMALLEST_IN_PATCH : undefined);
+    this.fitZoom = this.camera.target.zoom;
+    this.pull = 1;
+    this.gone = false;
     this.wake();
   }
 
@@ -132,9 +181,31 @@ export class HiveScene {
   }
 
   zoom(factor: number, at?: Point) {
+    if (performance.now() - this.born < SETTLE_MS || this.gone) return;
     this.touched = true;
+    const stuck = factor < 1 && this.camera.target.zoom <= this.camera.least + 0.01;
     this.camera.zoomBy(factor, at);
+    if (this.data?.patches) this.tryEntering(factor, at);
+    else this.tryLeaving(factor, stuck);
     this.wake();
+  }
+
+  private tryEntering(factor: number, at?: Point) {
+    if (factor <= 1 || this.camera.target.zoom < this.doorZoom()) return;
+    const { x, y, zoom, cx, cy } = this.camera.target;
+    const aim = at ? { x: (at.x - cx) / zoom + x, y: (at.y - cy) / zoom + y } : { x, y };
+    const patch = this.comb.patchAt(aim, true);
+    if (!patch) return;
+    this.gone = true;
+    this.camera.goTo(patch.at);
+    this.doors?.onEnter(patch.hive);
+  }
+
+  private tryLeaving(factor: number, stuck: boolean) {
+    this.pull = stuck ? this.pull / factor : 1;
+    if (this.pull < PULL_TO_LEAVE || this.data?.whole || this.data?.selected) return;
+    this.gone = true;
+    this.doors?.onLeave();
   }
 
   drag(dx: number, dy: number) {
@@ -145,6 +216,11 @@ export class HiveScene {
 
   hit(at: Point) {
     return this.comb.hit(this.camera.toMap(at));
+  }
+
+  /** The hive whose patch is here, on the map of the hives. */
+  hitPatch(at: Point) {
+    return this.comb.patchAt(this.camera.toMap(at))?.hive ?? null;
   }
 
   next(from: string, direction: Direction) {
@@ -207,12 +283,14 @@ export class HiveScene {
     g.setTransform(density, 0, 0, density, 0, 0);
     g.imageSmoothingEnabled = false;
     this.drawWax(zoom);
+    this.comb.drawPatches(g, zoom, toScreen);
     this.comb.draw(g, zoom, toScreen, width, height, this.text);
     const { selected, highlighted } = this.data!;
     if (selected) this.outline(selected, 4, 4);
     this.drawPulses(now, zoom);
     this.drawBees(now, zoom);
     this.drawPodium(zoom);
+    this.drawNames(zoom);
     if (highlighted && highlighted !== selected) this.drawHighlight(highlighted, zoom);
   }
 
@@ -308,7 +386,8 @@ export class HiveScene {
       if (!place) return;
       const r = Math.max(11, zoom * 0.2);
       const centre = this.camera.toScreen(place);
-      const x = centre.x - zoom * 0.8;
+      // in small cells it moves out, off the first letters of the title
+      const x = centre.x - Math.max(zoom * 0.8, zoom * 0.64 + r);
       g.beginPath();
       addHex(g, x, centre.y, r);
       g.fillStyle = INK;
@@ -319,6 +398,15 @@ export class HiveScene {
       g.textBaseline = "middle";
       g.fillText(String(i + 1), x, centre.y + 1);
     });
+  }
+
+  /** The name of every hive, in the free row above its patch. */
+  private drawNames(zoom: number) {
+    const size = Math.max(13, Math.min(26, zoom * 0.48));
+    for (const { hive, at } of this.comb.patches()) {
+      const { x, y } = this.camera.toScreen({ x: at.x, y: at.y - 2.98 });
+      this.text.flag(this.g, x, y - size * 0.72, `h/${hive}`, INK, -Infinity, Infinity, size);
+    }
   }
 
   private drawHighlight(post: string, zoom: number) {

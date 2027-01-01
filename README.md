@@ -2,13 +2,15 @@
 
 **A community you can watch being alive.** Every post is a cell in a honeycomb, every person is a bee, and every vote or reply heats a cell up.
 
-[Open the demo hive](https://buzz-point.vercel.app/demo), no sign-in needed. Its people are made up and labelled as sample activity.
+[Open BuzzPoint](https://buzz-point.vercel.app), no sign-in needed to look around and vote.
 
-![The hive map: posts as honeycomb cells, with the ranked list beside it](docs/map.webp)
+![The map of all hives: a patch of honeycomb cells for each hive, with the ranked list beside it](docs/map.webp)
+
+The people and posts in these pictures are made up.
 
 ## What you can do
 
-- **See what is happening.** The map shows the 40 warmest posts of a hive and the people on them.
+- **See what is happening.** The home page is a map of all hives, each a patch of honeycomb with its hottest posts. Zoom into a hive to open it, and zoom out to come back.
 - **Read it the normal way.** Hot, New and Top, search, and an endless list. On every screen size.
 - **Replay the day.** The last 24 hours in 20 seconds, or drag to any moment.
 - **Seal a chat into a post.** Pick the good messages, and everyone quoted gets the credit.
@@ -40,7 +42,7 @@ The plan, the decisions and what was left out are in [`docs/PLAN.md`](docs/PLAN.
 |---|---|---|
 | Posts read to find a page of 10 | 11 of 3,000 | local MongoDB |
 | One page of the feed, 3,000 posts | 11 ms median | production build, local MongoDB |
-| Map with 3,000 sample posts and 2,400 people | 135 to 144 fps | development build, desktop Chrome, 144 Hz screen |
+| Map with 3,000 made-up posts and 2,400 people | 135 to 144 fps | development build, desktop Chrome, 144 Hz screen |
 | Replay jump, until it is on screen | 13 ms median, 26 ms worst | same |
 
 ## Built with

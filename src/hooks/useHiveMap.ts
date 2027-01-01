@@ -9,6 +9,7 @@ import { updateCachedPosts } from "./use-post";
 import { nextVotes } from "./useVotes";
 
 const EVERY_MS = 5_000;
+const WORLD_EVERY_MS = 10_000;
 
 /** `doneAt` is when the server confirmed the vote. Until then the vote is only on this screen. */
 type MyVote = { state: VoteState; doneAt?: number };
@@ -16,17 +17,18 @@ type MyVote = { state: VoteState; doneAt?: number };
 const messageOf = (error: unknown, otherwise: string) =>
   (error as AxiosError<{ message?: string }>).response?.data?.message ?? otherwise;
 
-async function openMap(hiveName: string, signal: AbortSignal) {
-  const { data } = await axios.get<ApiResponse<MapView>>("/api/hive/map", { params: { hiveName }, signal });
+async function openMap(hiveName: string | null, signal: AbortSignal) {
+  const { data } = await axios.get<ApiResponse<MapView>>("/api/hive/map", { params: hiveName === null ? {} : { hiveName }, signal });
   return data.data as MapView;
 }
 
 /**
  * The live map of a hive. Asking for news also tells the others where you are.
  * `seat` is the post you have open, or null. It can also be changed with `move`.
+ * Without a hive name it is the map of the hives. You can look and vote there, but your bee is not on it.
  * `vote` works for the posts in `view`. A vote on a post is ignored while the previous vote on it is still being sent.
  */
-export function useHiveMap(hiveName: string, seat: string | null) {
+export function useHiveMap(hiveName: string | null, seat: string | null) {
   const queryClient = useQueryClient();
   const { queryKey, read, change } = useMemo(() => {
     const queryKey = ["hive-map", hiveName];
@@ -57,7 +59,12 @@ export function useHiveMap(hiveName: string, seat: string | null) {
     queryFn: async ({ signal }) => {
       const askedAt = performance.now();
       const view = read();
-      if (!view) return withSeat(await openMap(hiveName, signal), here.current);
+      if (!hiveName || !view?.hive) {
+        const opened = await openMap(hiveName, signal);
+        const latest = read();
+        const merged = latest ? mergeView(latest, keepMyVotes(opened, askedAt)) : opened;
+        return hiveName ? withSeat(merged, here.current) : merged;
+      }
       let news: MapUpdate;
       try {
         const body = { hiveId: view.hive._id, post: here.current };
@@ -72,7 +79,7 @@ export function useHiveMap(hiveName: string, seat: string | null) {
       const merged = mergeView(latest, keepMyVotes({ ...latest, ...news }, askedAt));
       return withSeat(merged, here.current);
     },
-    refetchInterval: EVERY_MS, // stops by itself while the tab is hidden
+    refetchInterval: hiveName === null ? WORLD_EVERY_MS : EVERY_MS, // stops by itself while the tab is hidden
     refetchOnWindowFocus: "always",
     refetchOnReconnect: "always",
     structuralSharing: false, // mergeView already keeps what did not change
@@ -84,23 +91,23 @@ export function useHiveMap(hiveName: string, seat: string | null) {
 
   const move = useCallback(
     (post: string | null) => {
-      if (here.current === post) return;
+      if (!hiveName || here.current === post) return;
       here.current = post;
       change((now) => withSeat(now, post));
       void refetch({ cancelRefetch: true });
     },
-    [change, refetch]
+    [change, refetch, hiveName]
   );
 
   useEffect(() => move(seat), [move, seat]);
 
   // opening the map only looks; this says that you are here
   useEffect(() => {
-    if (isOpen) void refetch({ cancelRefetch: false });
+    if (isOpen && hiveName) void refetch({ cancelRefetch: false });
   }, [isOpen, hiveName, refetch]);
 
   // tell the others at once when the page closes
-  const hiveId = view?.hive._id;
+  const hiveId = view?.hive?._id;
   useEffect(() => {
     if (!hiveId) return;
     const leave = () => {
@@ -137,7 +144,7 @@ export function useHiveMap(hiveName: string, seat: string | null) {
     queryClient.fetchQuery({
       queryKey: ["hive-replay", hiveName],
       queryFn: async () => {
-        const hive = read()?.hive._id;
+        const hive = read()?.hive?._id;
         if (!hive) throw new Error("The map is not open yet");
         const { data } = await axios.get<ApiResponse<ReplayData>>("/api/hive/replay", { params: { hiveId: hive } });
         return data.data as ReplayData;

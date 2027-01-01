@@ -9,6 +9,8 @@ export type MomentPost = {
   id: string;
   title: string;
   author: string | null;
+  hive: string | null;
+  image: string | null;
   hotKey: number;
   votes: number;
   /** upvotes minus downvotes, which is what Top sorts by */
@@ -58,6 +60,8 @@ export function liveMoment(view: MapView): Moment {
       id: p._id,
       title: p.title,
       author: p.author,
+      hive: p.hive ?? null,
+      image: p.image,
       hotKey: p.hotKey,
       votes: p.upVotes,
       score: p.upVotes - p.downVotes,
@@ -116,6 +120,8 @@ export function pastMoments(data: ReplayData, live: Moment) {
         id,
         title: data.titles[id] ?? now?.title ?? "Deleted post",
         author: now?.author ?? null,
+        hive: now?.hive ?? null,
+        image: now?.image ?? null,
         score: p.votes,
         createdAt: created.get(id) ?? now?.createdAt ?? null,
         voted: false,

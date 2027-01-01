@@ -7,6 +7,10 @@ export type MapPost = VoteState & {
   title: string;
   /** public username */
   author: string;
+  /** name of its hive */
+  hive?: string;
+  /** address of the first picture, if it was uploaded here */
+  image: string | null;
   hotKey: number;
   replyCount: number;
   createdAt: string;
@@ -31,9 +35,14 @@ export type MapUpdate = {
   online: number;
 };
 
-/** GET /api/hive/map?hiveName=  Works without signing in, and never needs a second request to draw. */
+/**
+ * GET /api/hive/map?hiveName=  Works without signing in, and never needs a second request to draw.
+ * Without a name it is the map of the hives, which can be looked at but not walked on.
+ */
 export type MapView = MapUpdate & {
-  hive: { _id: string; name: string };
+  hive: { _id: string; name: string } | null;
+  /** only on the map of the hives: the names of those on it, hottest first */
+  hives?: string[];
   me: MapBee;
 };
 

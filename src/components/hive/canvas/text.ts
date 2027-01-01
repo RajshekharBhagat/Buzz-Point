@@ -49,17 +49,17 @@ export class TextFitter {
   }
 
   /** A small flag with text. It stays inside `left` and `right`. */
-  flag(g: CanvasRenderingContext2D, x: number, y: number, text: string, colour: string, left: number, right: number) {
-    g.font = this.font(13);
+  flag(g: CanvasRenderingContext2D, x: number, y: number, text: string, colour: string, left: number, right: number, size = 13) {
+    g.font = this.font(size);
     const most = right - left - 8;
-    while (g.measureText(text).width + 10 > most && text.length > 4) text = text.replace(/…$/, "").slice(0, -1).trimEnd() + "…";
-    const w = g.measureText(text).width + 10;
+    while (g.measureText(text).width + size * 0.77 > most && text.length > 4) text = text.replace(/…$/, "").slice(0, -1).trimEnd() + "…";
+    const w = g.measureText(text).width + size * 0.77;
     const middle = Math.max(left + w / 2 + 4, Math.min(right - w / 2 - 4, x));
     g.fillStyle = colour;
-    g.fillRect(middle - w / 2, y, w, 19);
+    g.fillRect(middle - w / 2, y, w, size * 1.46);
     g.fillStyle = "#ffffff";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText(text, middle, y + 10);
+    g.fillText(text, middle, y + size * 0.77);
   }
 }
