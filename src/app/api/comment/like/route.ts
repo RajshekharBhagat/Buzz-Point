@@ -4,8 +4,8 @@ import { isId } from "@/lib/validators/id";
 import CommentLikeModel from "@/models/CommentLike.model";
 
 export async function POST(req: Request) {
-    await dbConnect();
     try {
+      await dbConnect();
       const session = await getAuthSession();
       if (!session) {
         return Response.json({

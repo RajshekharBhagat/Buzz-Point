@@ -7,6 +7,23 @@ import EventModel from "@/models/Event.model";
 import PostModel from "@/models/Post.model";
 import SavedPostModel from "@/models/SavedPost.model";
 import VoteModel from "@/models/Vote.model";
+import { UTApi } from "uploadthing/server";
+
+/** An address in a post is only text, so an image another post still shows is kept. */
+async function deleteImages(urls: string[]) {
+  try {
+    const unused: string[] = [];
+    for (const url of new Set(urls)) {
+      const key = /^https:\/\/(?:utfs\.io|[\w-]+\.ufs\.sh)\/f\/([\w.-]+)$/.exec(url)?.[1];
+      if (key && !(await PostModel.exists({ "content.blocks.data.file.url": { $regex: key.replace(/\./g, "\\.") } }))) {
+        unused.push(key);
+      }
+    }
+    if (unused.length) await new UTApi().deleteFiles(unused);
+  } catch (error) {
+    console.warn("Failed to delete the images of a post: ", error);
+  }
+}
 
 export async function DELETE(req: Request) {
   try {
@@ -62,23 +79,6 @@ export async function DELETE(req: Request) {
       }
     }
 
-    await Promise.all(
-      imageUrls.map(async (url) => {
-        try {
-          const imageKey = url.split("/f/")[1];
-          await fetch("https://uploadthings.com/api/deleteFile", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${process.env.UPLOADTHING_SECRET}`,
-            },
-            body: JSON.stringify({ fileKey: imageKey }),
-          });
-        } catch (error) {
-          console.warn("Failed to delete the image from uploadThing", error);
-        }
-      })
-    );
     await PostModel.findByIdAndDelete(postId);
     // nothing else can reach these any more
     const commentIds = await CommentModel.find({ post: postId }).distinct("_id");
@@ -89,6 +89,7 @@ export async function DELETE(req: Request) {
       SavedPostModel.deleteMany({ post: postId }),
       EventModel.deleteMany({ post: postId }),
     ]);
+    await deleteImages(imageUrls);
 
     return new Response(
       JSON.stringify({

@@ -26,7 +26,10 @@ export const authOptions : NextAuthOptions = {
                     throw new Error('Email and Password are required');
                 }
 
-                await dbConnect();
+                // the real error names the database server, and this text reaches the browser
+                await dbConnect().catch(() => {
+                    throw new Error('Sign-in is not available right now. Please try again.');
+                });
 
                 const user = await UserModel.findOne({email: credentials.email});
 

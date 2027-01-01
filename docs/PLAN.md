@@ -76,7 +76,7 @@ Each phase ends with something that works and can be merged alone.
 - [x] New usernames are not built from the email address
 - [x] Accounts without a profile picture get a working session
 - [x] Sign-up page works
-- [ ] Voting: a second simultaneous vote cannot count. The code and `scripts/unique-votes.mjs` are ready; the live database still needs the script run once.
+- [x] Voting: a second simultaneous vote cannot count
 - [x] Online count goes down when someone leaves (within 25 seconds)
 - [x] Chat and online count run inside this app; the socket server is no longer used
 - [x] Chat shows names, not pieces of a database ID
@@ -96,8 +96,6 @@ Each phase ends with something that works and can be merged alone.
 **Done when:** the feed is correct in all three orders on a database with 3,000 generated posts, and the measured query time is written here.
 
 **Checked:** 3,000 generated posts with 28,879 votes and 8,597 comments, on a local throwaway database. All three orders were right across every page, with nothing repeated or skipped. A page of 10 took about 40 ms (median, including the web server), and about 50 ms after 750 posts. The database read 11 posts to find 10. After votes, switches, 15 simultaneous clicks and replies, the stored numbers matched a rebuild from scratch. The feed makes 1 request per page; it used to make one or more per post.
-
-**When this goes live:** run `npm run stats:rebuild` again. Until then the live site does not update these numbers.
 
 ### Phase 3: list view and new look
 - [x] New visual identity from the prototype (marigold, ink, crimson, pixel type)
@@ -125,22 +123,23 @@ Each phase ends with something that works and can be merged alone.
 
 **Checked (phases 3 to 5):** production build; 51 unit tests; API checks on a throwaway local database; Chrome as a guest, as a member and at phone size: opening posts on the map, voting from map and list, two people seeing each other counted, replay, chat, sealing, the demo and its busy day. No console errors.
 
-**Not checked:** real phones, Safari and Firefox, a screen reader, real Google sign-in, image upload, and Vercel itself.
+**Not checked:** real phones, Safari and Firefox, a screen reader, real Google sign-in and image upload.
 
 ### Phase 6: portfolio
-- [ ] Load test of the real app; write down the real numbers
-- [ ] README with a picture, the idea and how to run it
-- [ ] Case study: "I rebuilt my student project", before and after
-- [ ] New cover, stills and film
-- [ ] Correct today's claims: not every route used Zod, and votes and the feed were not live
+- [ ] Load test of the live site with many visitors at once. Only ordinary response times were measured, see below.
+- [x] README with a picture, the idea and how to run it
+- [x] Case study: "I rebuilt my student project", before and after
+- [x] New cover, stills and film
+- [x] Correct the earlier claims: not every route used Zod, and votes and the feed were not live
 
 ## Not doing
 Notifications, moderation tools, dark mode, AI summaries, WebSockets, Redis, and the "All hives" world map. The prototype shows the world map; the real app will not have enough Hives to need it.
 
-## Before going live
-1. **Database, once:** `node --env-file=.env scripts/unique-votes.mjs` reports duplicate votes and changes nothing. With `--apply` it removes them, adds the vote indexes and keeps people who left for 25 hours, which replay needs.
-2. **After the merge:** `npm run stats:rebuild`.
-3. **Render server and `buzz-point-socket-server` repo:** the live site no longer uses them.
+## Live since 1 January 2027
+- The database was prepared: 12 votes, no duplicates, nothing deleted, vote indexes added, numbers of all 4 posts rebuilt.
+- The server ran in Washington while the database is in Mumbai. `vercel.json` now runs it in Mumbai. Measured from India, the feed went from a median of 0.72 s to about 0.25 s and the map data from 0.92 s to about 0.2 to 0.3 s.
+- The first two requests on a new server once took about 10 seconds. Most likely the connection to the database failed and the queries waited for it, which takes 10 seconds to give up. Now requests share one connection attempt, and a failed one is reported at once and tried again by the next request.
+- The Render server and the `buzz-point-socket-server` repo are no longer used.
 
 ## Needs a decision
 1. **Existing usernames** are the first part of people's email addresses. Renaming them breaks old `/u/...` links.
